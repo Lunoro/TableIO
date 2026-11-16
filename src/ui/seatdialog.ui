@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>SeatDialog</class>
+ <widget class="QDialog" name="SeatDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>420</width>
+    <height>460</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Platz vergeben</string>
+  </property>
+  <property name="modal">
+   <bool>true</bool>
+  </property>
+  <layout class="QVBoxLayout" name="dialogLayout">
+   <item>
+    <widget class="QLabel" name="seatTitleLabel">
+     <property name="styleSheet">
+      <string>font-weight: bold; font-size: 12pt;</string>
+     </property>
+     <property name="text">
+      <string>Tisch – / Platz –</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="seatStatusLabel">
+     <property name="styleSheet">
+      <string>color: #595959;</string>
+     </property>
+     <property name="text">
+      <string>Status: frei</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="assignGroupBox">
+     <property name="title">
+      <string>Gast zuweisen</string>
+     </property>
+     <layout class="QVBoxLayout" name="assignLayout">
+      <item>
+       <widget class="QLineEdit" name="guestSearchEdit">
+        <property name="placeholderText">
+         <string>Name, Zimmer oder Anzeigename suchen …</string>
+        </property>
+        <property name="clearButtonEnabled">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QListView" name="guestResultListView">
+        <property name="editTriggers">
+         <set>QAbstractItemView::EditTrigger::NoEditTriggers</set>
+        </property>
+        <property name="alternatingRowColors">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QCheckBox" name="suggestNeighbourSeatsCheckBox">
+        <property name="text">
+         <string>Für weitere Personen des Zimmers benachbarte Plätze vorschlagen</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+      <item>
+       <widget class="QLabel" name="suggestionLabel">
+        <property name="styleSheet">
+         <string>color: #2e75b6;</string>
+        </property>
+        <property name="text">
+         <string/>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="placeholderGroupBox">
+     <property name="title">
+      <string>Stattdessen als Platzhalter blockieren</string>
+     </property>
+     <property name="checkable">
+      <bool>true</bool>
+     </property>
+     <property name="checked">
+      <bool>false</bool>
+     </property>
+     <layout class="QVBoxLayout" name="placeholderLayout">
+      <item>
+       <widget class="QLineEdit" name="placeholderNoteEdit">
+        <property name="placeholderText">
+         <string>Interne Notiz, z. B. „für Sachsen freihalten“</string>
+        </property>
+       </widget>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="buttonLayout">
+     <item>
+      <widget class="QPushButton" name="releaseSeatButton">
+       <property name="text">
+        <string>Platz freigeben</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <spacer name="buttonSpacer">
+       <property name="orientation">
+        <enum>Qt::Orientation::Horizontal</enum>
+       </property>
+       <property name="sizeHint" stdset="0">
+        <size>
+         <width>40</width>
+         <height>20</height>
+        </size>
+       </property>
+      </spacer>
+     </item>
+     <item>
+      <widget class="QPushButton" name="cancelButton">
+       <property name="text">
+        <string>Abbrechen</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="assignButton">
+       <property name="text">
+        <string>Zuweisen</string>
+       </property>
+       <property name="default">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+  </layout>
+ </widget>
+ <tabstops>
+  <tabstop>guestSearchEdit</tabstop>
+  <tabstop>guestResultListView</tabstop>
+  <tabstop>suggestNeighbourSeatsCheckBox</tabstop>
+  <tabstop>placeholderGroupBox</tabstop>
+  <tabstop>placeholderNoteEdit</tabstop>
+  <tabstop>assignButton</tabstop>
+  <tabstop>cancelButton</tabstop>
+  <tabstop>releaseSeatButton</tabstop>
+ </tabstops>
+ <resources/>
+ <connections>
+  <connection>
+   <sender>cancelButton</sender>
+   <signal>clicked()</signal>
+   <receiver>SeatDialog</receiver>
+   <slot>reject()</slot>
+  </connection>
+  <connection>
+   <sender>assignButton</sender>
+   <signal>clicked()</signal>
+   <receiver>SeatDialog</receiver>
+   <slot>accept()</slot>
+  </connection>
+  <connection>
+   <sender>placeholderGroupBox</sender>
+   <signal>toggled(bool)</signal>
+   <receiver>assignGroupBox</receiver>
+   <slot>setDisabled(bool)</slot>
+  </connection>
+ </connections>
+</ui>

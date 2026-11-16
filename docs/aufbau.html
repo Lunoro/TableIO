@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>TableIO – Aufbau und Qt 6</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --accent: #2e75b6; --muted: #595959; --code: #f4f6f9; --line: #d0d7e2; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #222; }
+  h1 { font-size: 26pt; margin: 0 0 4mm; color: var(--accent); }
+  h2 { font-size: 16pt; color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 1mm;
+       margin-top: 0; page-break-before: always; }
+  h3 { font-size: 12.5pt; margin: 6mm 0 2mm; }
+  h4 { font-size: 11pt; margin: 4mm 0 1mm; color: #333; }
+  p { margin: 1.5mm 0 2.5mm; }
+  code { font-family: Consolas, "Courier New", monospace; font-size: 9.2pt; background: var(--code); padding: 0 2px; border-radius: 2px; }
+  pre { font-family: Consolas, "Courier New", monospace; font-size: 8.6pt; background: var(--code); border-left: 3px solid var(--accent);
+        padding: 2.5mm 3mm; margin: 2mm 0 3mm; white-space: pre-wrap; page-break-inside: avoid; line-height: 1.35; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 9.6pt; page-break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+  th { background: #e8eef7; }
+  .cover { page-break-after: always; padding-top: 50mm; }
+  .cover .sub { font-size: 14pt; color: var(--muted); margin-bottom: 20mm; }
+  .note { background: #fff6dc; border-left: 3px solid #e0a800; padding: 2mm 3mm; margin: 3mm 0; page-break-inside: avoid; }
+  .learn { background: #e9f4ea; border-left: 3px solid #387d22; padding: 2mm 3mm; margin: 3mm 0; page-break-inside: avoid; }
+  .learn b:first-child { color: #387d22; }
+  figure { margin: 3mm 0 4mm; text-align: center; page-break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid var(--line); }
+  figcaption { font-size: 9pt; color: var(--muted); margin-top: 1mm; }
+  .toc li { margin: 0.8mm 0; }
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+  .small { font-size: 9pt; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<!-- ======================================================================= -->
+<div class="cover">
+  <h1>TableIO</h1>
+  <div class="sub">Wie das Programm aufgebaut ist – und was man dabei über Qt&nbsp;6 lernen kann</div>
+  <p>Dieses Dokument begleitet den Quellcode im Ordner <code>TableIO</code>. Es erklärt den Aufbau
+  Schicht für Schicht, zeigt die wichtigsten Abläufe und stellt an echten Stellen aus dem Code die
+  Qt-Konzepte vor, auf denen das Programm aufbaut. Die Code-Ausschnitte sind gekürzt; die vollständigen
+  Stellen findest du über die angegebenen Dateinamen.</p>
+  <h3>Inhalt</h3>
+  <ol class="toc">
+    <li>Überblick: was das Programm tut</li>
+    <li>Projekt und Build (CMake, vcpkg, AUTOMOC/AUTOUIC)</li>
+    <li>Die drei Schichten: model, io, ui</li>
+    <li>Das Datenmodell</li>
+    <li>Qt-Grundlagen: QObject, Signale &amp; Slots, Speicher</li>
+    <li>Oberflächen aus .ui-Dateien</li>
+    <li>Model/View: die Gästeliste</li>
+    <li>Graphics View: der Tischplan und sein Editor</li>
+    <li>Drag &amp; Drop aus der Palette</li>
+    <li>Dialoge, Dateien und die Ereignisschleife</li>
+    <li>Die wichtigsten Abläufe Schritt für Schritt</li>
+    <li>Dateiformate</li>
+    <li>Tests</li>
+    <li>Checkliste zum Kontrollieren und Ideen zum Weiterlernen</li>
+  </ol>
+  <p class="small">Alle Namen in den Abbildungen sind erfunden (Beispieldaten aus <code>samples/</code>).</p>
+</div>
+
+<!-- ======================================================================= -->
+<h2>1. Überblick: was das Programm tut</h2>
+<p>TableIO verteilt die Gäste einer Abendveranstaltung (z.&nbsp;B. Silvester) auf Tische und Plätze.
+Die Rezeption arbeitet in der <b>Mitarbeiteransicht</b>; ein zweites Fenster, die <b>TV-Ansicht</b>,
+zeigt Gästen auf einem Fernseher, welche Plätze noch frei sind – ohne Namen.</p>
+
+<figure>
+  <img src="screenshots/mainwindow-guest.png" alt="Mitarbeiteransicht">
+  <figcaption>Mitarbeiteransicht: Gästeliste links, Tischplan in der Mitte, Details rechts,
+  Fortschritt unten. Hier werden gerade Stühle für Zimmer 421 gewählt.</figcaption>
+</figure>
+
+<table>
+  <tr><th>Funktion</th><th>Wo im Code</th></tr>
+  <tr><td>Gästeliste mit Suche, Filtern und Sortierung</td><td><code>GuestTableModel</code>, <code>GuestFilterProxyModel</code></td></tr>
+  <tr><td>Tischplan anklicken, Plätze vergeben, Platzhalter</td><td><code>FloorPlanScene</code>, <code>MainWindow</code>, <code>Event</code></td></tr>
+  <tr><td>Stühle für einen ausgewählten Gast per Klick vergeben</td><td><code>MainWindow::assignPendingSeat</code></td></tr>
+  <tr><td>Nachbarplätze vorschlagen</td><td><code>Event::suggestSeats</code>, <code>SeatDialog</code></td></tr>
+  <tr><td>Tischplan-Editor mit Palette</td><td><code>FloorPlanPalette</code>, <code>FloorPlanView</code>, <code>FloorPlanItems</code></td></tr>
+  <tr><td>Protel-PDF importieren</td><td><code>PdfTextExtractor</code>, <code>InhouseListParser</code>, <code>ImportDialog</code></td></tr>
+  <tr><td>Serviceliste als PDF (Tisch, Plätze, Namensschild)</td><td><code>ServiceList</code>, <code>ServiceListPdf</code></td></tr>
+  <tr><td>Speichern, Autosave, Vorlagen</td><td><code>EventStorage</code>, <code>FloorPlanStorage</code></td></tr>
+  <tr><td>TV-Ansicht</td><td><code>ViewerWindow</code> (gleiche <code>FloorPlanScene</code>-Klasse im Modus <code>Public</code>)</td></tr>
+</table>
+
+<figure>
+  <img src="screenshots/mainwindow-editor.png" alt="Editor">
+  <figcaption>Der Tischplan-Editor: rechts die Palette „Tischplan-Elemente“, deren Einträge in den Plan gezogen werden.</figcaption>
+</figure>
+
+<!-- ======================================================================= -->
+<h2>2. Projekt und Build</h2>
+<h3>Ordner</h3>
+<pre>TableIO/
+  CMakeLists.txt        Build-Beschreibung (Targets, Abhängigkeiten)
+  CMakePresets.json     vorgefertigte Konfigurationen (Ninja + vcpkg)
+  vcpkg.json            benötigte Bibliotheken: qtbase, poppler
+  resources/            Standard-Tischplan als JSON (wird einkompiliert)
+  src/model/            Fachlogik, kennt keine Fenster
+  src/io/               Dateien: JSON, PDF lesen und schreiben
+  src/ui/               Fenster, Dialoge, Qt-Modelle, .ui-Dateien
+  src/main.cpp          Einstiegspunkt
+  tests/                ein Testprogramm mit eigenem Mini-Framework
+  tools/                Generatoren (Standard-Tischplan, Beispiel-PDF)
+  samples/              erfundene Protel-Liste</pre>
+
+<h3>Die CMake-Targets</h3>
+<svg width="680" height="210" viewBox="0 0 680 210">
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+  <g font-size="12">
+    <rect x="20" y="20" width="150" height="40" rx="6" fill="#e8eef7" stroke="#2e75b6"/><text x="95" y="45" text-anchor="middle">TableIO (exe)</text>
+    <rect x="20" y="85" width="150" height="40" rx="6" fill="#e8eef7" stroke="#2e75b6"/><text x="95" y="110" text-anchor="middle">tableio_tests (exe)</text>
+    <rect x="260" y="50" width="160" height="44" rx="6" fill="#fff2cc" stroke="#bf9000"/><text x="340" y="70" text-anchor="middle">tableio_ui</text><text x="340" y="86" text-anchor="middle" font-size="10">Fenster, Dialoge, Modelle</text>
+    <rect x="260" y="130" width="160" height="44" rx="6" fill="#e2efda" stroke="#387d22"/><text x="340" y="150" text-anchor="middle">tableio_core</text><text x="340" y="166" text-anchor="middle" font-size="10">model + io (+ Ressource)</text>
+    <rect x="500" y="20" width="160" height="34" rx="6" fill="#f2f2f2" stroke="#999"/><text x="580" y="42" text-anchor="middle">Qt6 Widgets/Gui</text>
+    <rect x="500" y="110" width="160" height="34" rx="6" fill="#f2f2f2" stroke="#999"/><text x="580" y="132" text-anchor="middle">Qt6 Core</text>
+    <rect x="500" y="150" width="160" height="34" rx="6" fill="#f2f2f2" stroke="#999"/><text x="580" y="172" text-anchor="middle">Poppler, Qt6 Gui (PDF)</text>
+    <line x1="170" y1="40" x2="258" y2="65" stroke="#555" marker-end="url(#a)"/>
+    <line x1="170" y1="105" x2="258" y2="80" stroke="#555" marker-end="url(#a)"/>
+    <line x1="340" y1="94" x2="340" y2="128" stroke="#555" marker-end="url(#a)"/>
+    <line x1="420" y1="62" x2="498" y2="40" stroke="#555" marker-end="url(#a)"/>
+    <line x1="420" y1="145" x2="498" y2="127" stroke="#555" marker-end="url(#a)"/>
+    <line x1="420" y1="160" x2="498" y2="166" stroke="#555" marker-end="url(#a)"/>
+  </g>
+</svg>
+<p>Programm und Tests teilen sich dieselben zwei statischen Bibliotheken. Dadurch testen die Tests genau
+den Code, der auch im Programm läuft. Poppler und Qt6 Gui (für <code>QPdfWriter</code>) sind <code>PRIVATE</code> an
+<code>tableio_core</code> gebunden: Kein anderer Teil des Projekts sieht sie.</p>
+
+<h3>Was Qt beim Bauen automatisch erledigt</h3>
+<pre>find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
+qt_standard_project_setup()   # schaltet AUTOMOC und AUTOUIC ein
+
+qt_add_resources(tableio_core floorplans
+        PREFIX "/floorplans" BASE resources
+        FILES resources/default-floorplan.json)</pre>
+<table>
+  <tr><th>Werkzeug</th><th>Was es tut</th><th>Beispiel im Projekt</th></tr>
+  <tr><td><b>moc</b> (Meta-Object-Compiler)</td><td>Liest Klassen mit <code>Q_OBJECT</code> und erzeugt den Code für Signale, Slots und <code>qobject_cast</code>.</td><td><code>Event</code>, <code>FloorPlanScene</code>, alle Fenster</td></tr>
+  <tr><td><b>uic</b> (UI-Compiler)</td><td>Macht aus <code>mainwindow.ui</code> die Klasse <code>Ui::MainWindow</code> in <code>ui_mainwindow.h</code>.</td><td>alle <code>.ui</code>-Dateien in <code>src/ui</code></td></tr>
+  <tr><td><b>rcc</b> (Resource-Compiler)</td><td>Bettet Dateien in die exe ein; erreichbar unter <code>:/…</code>.</td><td><code>:/floorplans/default-floorplan.json</code></td></tr>
+</table>
+<div class="note"><b>Wichtig für CLion:</b> Das Projekt muss über ein Preset (z.&nbsp;B. „Lokal: Windows Debug“) konfiguriert
+werden, sonst fehlt die vcpkg-Toolchain. Die <code>CMakeLists.txt</code> bricht dann bewusst mit einer
+verständlichen Meldung ab, statt mit „Qt6Config.cmake not found“.</div>
+
+<!-- ======================================================================= -->
+<h2>3. Die drei Schichten</h2>
+<svg width="680" height="235" viewBox="0 0 680 235">
+  <defs><marker id="b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+  <g font-size="11.5">
+    <rect x="10" y="10" width="660" height="62" rx="8" fill="#fff2cc" stroke="#bf9000"/>
+    <text x="20" y="28" font-weight="bold">ui</text>
+    <text x="20" y="46">MainWindow · ViewerWindow · FloorPlanScene · FloorPlanItems · FloorPlanView · FloorPlanPalette</text>
+    <text x="20" y="62">GuestTableModel · GuestFilterProxyModel · ImportPreviewModel · Guest-/Seat-/Import-/Event-/TableDialog</text>
+    <rect x="10" y="90" width="660" height="46" rx="8" fill="#dae3f3" stroke="#2e75b6"/>
+    <text x="20" y="108" font-weight="bold">io</text>
+    <text x="20" y="126">EventStorage · FloorPlanStorage · PdfTextExtractor · InhouseListParser · ServiceList · ServiceListPdf</text>
+    <rect x="10" y="154" width="660" height="46" rx="8" fill="#e2efda" stroke="#387d22"/>
+    <text x="20" y="172" font-weight="bold">model</text>
+    <text x="20" y="190">SeatId · Guest · FloorPlan (Table, Seat, Area) · ElementTemplate · Event</text>
+    <line x1="600" y1="72" x2="600" y2="88" stroke="#555" marker-end="url(#b)"/>
+    <line x1="600" y1="136" x2="600" y2="152" stroke="#555" marker-end="url(#b)"/>
+    <text x="10" y="222" font-size="10.5" fill="#555">Pfeile = „darf benutzen“. Die Richtung ist nie umgekehrt: model kennt weder io noch ui.</text>
+  </g>
+</svg>
+<h3>Warum diese Trennung?</h3>
+<ul>
+  <li><b>model</b> enthält alle Regeln. Weil es keine Fenster kennt, kann man es ohne Oberfläche testen –
+      die meisten Tests tun genau das.</li>
+  <li><b>io</b> übersetzt zwischen Modell und Dateien. Wer das Dateiformat ändert, fasst kein Fenster an.</li>
+  <li><b>ui</b> zeigt an und nimmt Eingaben entgegen. Es <i>ruft</i> das Modell auf, ändert aber nie selbst Daten
+      „an ihm vorbei“.</li>
+</ul>
+<div class="learn"><b>Merksatz:</b> <code>Event</code> ist die einzige Stelle, an der sich Daten ändern. Alle Fenster
+hören auf seine Signale und zeichnen sich neu. Deshalb können Mitarbeiter- und TV-Ansicht nie verschiedene
+Stände zeigen – es gibt nur einen Stand.</div>
+
+<!-- ======================================================================= -->
+<h2>4. Das Datenmodell</h2>
+<svg width="680" height="250" viewBox="0 0 680 250">
+  <defs><marker id="c" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+  <g font-size="11">
+    <rect x="250" y="10" width="180" height="70" rx="6" fill="#e2efda" stroke="#387d22"/>
+    <text x="340" y="28" text-anchor="middle" font-weight="bold">Event (QObject)</text>
+    <text x="340" y="45" text-anchor="middle">name, date</text>
+    <text x="340" y="60" text-anchor="middle">occupancy: SeatId → SeatOccupancy</text>
+    <rect x="20" y="120" width="180" height="70" rx="6" fill="#fff" stroke="#387d22"/>
+    <text x="110" y="138" text-anchor="middle" font-weight="bold">Guest</text>
+    <text x="110" y="155" text-anchor="middle">Zimmer, Name, Personen</text>
+    <text x="110" y="170" text-anchor="middle">Bundesland, Anzeigename, Gruppe</text>
+    <rect x="250" y="120" width="180" height="56" rx="6" fill="#fff" stroke="#387d22"/>
+    <text x="340" y="138" text-anchor="middle" font-weight="bold">FloorPlan</text>
+    <text x="340" y="155" text-anchor="middle">size, areas, tables</text>
+    <rect x="480" y="120" width="180" height="56" rx="6" fill="#fff" stroke="#387d22"/>
+    <text x="570" y="138" text-anchor="middle" font-weight="bold">SeatOccupancy</text>
+    <text x="570" y="155" text-anchor="middle">Free | Guest(id) | Placeholder(note)</text>
+    <rect x="160" y="205" width="140" height="38" rx="6" fill="#fff" stroke="#387d22"/>
+    <text x="230" y="222" text-anchor="middle" font-weight="bold">Table</text>
+    <text x="230" y="236" text-anchor="middle">Nummer, Form, Rechteck</text>
+    <rect x="320" y="205" width="110" height="38" rx="6" fill="#fff" stroke="#387d22"/>
+    <text x="375" y="222" text-anchor="middle" font-weight="bold">Seat</text>
+    <text x="375" y="236" text-anchor="middle">Nummer, Position</text>
+    <rect x="450" y="205" width="110" height="38" rx="6" fill="#fff" stroke="#387d22"/>
+    <text x="505" y="222" text-anchor="middle" font-weight="bold">Area</text>
+    <text x="505" y="236" text-anchor="middle">Art, Rechteck, Text</text>
+    <line x1="280" y1="80" x2="140" y2="118" stroke="#555" marker-end="url(#c)"/><text x="170" y="100">guests (Liste)</text>
+    <line x1="340" y1="80" x2="340" y2="118" stroke="#555" marker-end="url(#c)"/>
+    <line x1="400" y1="80" x2="540" y2="118" stroke="#555" marker-end="url(#c)"/>
+    <line x1="300" y1="176" x2="250" y2="203" stroke="#555" marker-end="url(#c)"/>
+    <line x1="400" y1="176" x2="490" y2="203" stroke="#555" marker-end="url(#c)"/>
+    <line x1="300" y1="224" x2="318" y2="224" stroke="#555" marker-end="url(#c)"/>
+  </g>
+</svg>
+<table>
+  <tr><th>Klasse</th><th>Aufgabe</th><th>Gut zu wissen</th></tr>
+  <tr><td><code>SeatId</code></td><td>Adresse eines Platzes: <code>{table, seat}</code>, z.&nbsp;B. 203/4</td><td>Hat <code>operator&lt;=&gt;</code> (sortierbar) und <code>qHash</code> (als Schlüssel in <code>QHash</code>).</td></tr>
+  <tr><td><code>Guest</code></td><td>Eine Zimmerbuchung mit N Personen</td><td>Personen werden nicht einzeln gespeichert – wichtig ist nur die Anzahl.</td></tr>
+  <tr><td><code>Table</code>, <code>Seat</code></td><td>Tisch mit Stühlen; Stuhlnummern sind pro Tisch eindeutig</td><td><code>Table::withSeats</code> verteilt Stühle im Uhrzeigersinn um einen neuen Tisch.</td></tr>
+  <tr><td><code>Area</code></td><td>Hintergrund: Raum, Buffet, Tanzfläche, Beschriftung …</td><td>Wird über den Index in <code>FloorPlan::areas()</code> angesprochen.</td></tr>
+  <tr><td><code>FloorPlan</code></td><td>Das Layout – kennt keine Gäste</td><td>Reiner Wert (kopierbar, vergleichbar mit <code>==</code>).</td></tr>
+  <tr><td><code>ElementTemplate</code></td><td>Bausteine der Editor-Palette</td><td>Feste Liste; was daraus gebaut wird, landet im <code>FloorPlan</code>.</td></tr>
+  <tr><td><code>Event</code></td><td>Gäste + Tischplan + Belegung + alle Regeln</td><td>Einzige Klasse im Modell mit Signalen.</td></tr>
+</table>
+
+<h3>Die Regeln in Event</h3>
+<pre>AssignResult Event::assignSeat(SeatId seat, Guest::Id guestId) {
+    if (!m_floorPlan.contains(seat))          return AssignResult::UnknownSeat;
+    if (guest(guestId) == nullptr)            return AssignResult::UnknownGuest;
+    ...
+    if (!current.isFree())                    return AssignResult::SeatOccupied;
+    if (openPersonCount(guestId) &lt;= 0)        return AssignResult::GuestFullyPlaced;
+    m_occupancy.insert(seat, SeatOccupancy{SeatOccupancy::Kind::Guest, guestId, {}});
+    emit seatChanged(seat);      // nur der eine Platz wird neu gezeichnet
+    markChanged();               // Fortschritt, Fenstertitel, Autosave
+    return AssignResult::Ok;
+}</pre>
+<p>Weitere Regeln, die du in <code>Event.cpp</code> findest: Weniger Personen ⇒ überzählige Plätze werden frei
+(<code>updateGuest</code>); ein umnummerierter Tisch nimmt seine Gäste mit (<code>renumberTable</code> mit
+<code>remapOccupancy</code>); wird ein Tisch oder Stuhl entfernt, wird seine Belegung freigegeben.</p>
+
+<h3>Die Signale von Event</h3>
+<table>
+  <tr><th>Signal</th><th>Wann</th><th>Wer hört zu</th></tr>
+  <tr><td><code>seatChanged(SeatId)</code></td><td>Belegung eines Platzes geändert</td><td>FloorPlanScene (färbt um), GuestTableModel (Spalte „Plätze“)</td></tr>
+  <tr><td><code>guestsChanged()</code></td><td>Gast hinzugefügt/bearbeitet/entfernt</td><td>GuestTableModel (Reset), FloorPlanScene (Tooltips)</td></tr>
+  <tr><td><code>floorPlanChanged()</code></td><td>Tisch, Stuhl oder Raumelement geändert</td><td>FloorPlanScene (baut neu), MainWindow (Tisch-Filter)</td></tr>
+  <tr><td><code>changed()</code></td><td>irgendeine Änderung</td><td>MainWindow (Fortschritt, Details, Autosave-Timer)</td></tr>
+  <tr><td><code>modifiedChanged(bool)</code></td><td>ungespeichert ↔ gespeichert</td><td>MainWindow (Sternchen im Titel)</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2>5. Qt-Grundlagen: QObject, Signale &amp; Slots, Speicher</h2>
+<h3>QObject und Q_OBJECT</h3>
+<p>Fast alles in Qt erbt von <code>QObject</code>. Das Makro <code>Q_OBJECT</code> sagt dem moc, dass er für
+diese Klasse Zusatzcode erzeugen soll – ohne es gibt es keine eigenen Signale.</p>
+<pre>class Event : public QObject {
+    Q_OBJECT
+public:
+    explicit Event(FloorPlan floorPlan, QObject *parent = nullptr);
+signals:
+    void seatChanged(SeatId seat);   // wird nur deklariert; moc schreibt den Körper
+    ...
+};</pre>
+
+<h3>Signale und Slots verbinden</h3>
+<p>Ein Signal ist eine Benachrichtigung („etwas ist passiert“), ein Slot eine Funktion, die darauf reagiert.
+TableIO verwendet ausschließlich die moderne, typgeprüfte Schreibweise mit Funktionszeigern oder Lambdas:</p>
+<pre>// FloorPlanScene::setEvent – Methode als Slot
+connect(m_event, &amp;Event::seatChanged, this, &amp;FloorPlanScene::refreshSeat);
+
+// MainWindow::setupConnections – Lambda als Slot
+connect(m_ui-&gt;releaseSeatButton, &amp;QPushButton::clicked, this, [this] {
+    m_event-&gt;releaseSeat(m_selectedSeat);
+});</pre>
+<div class="learn"><b>Wozu das dritte Argument <code>this</code>?</b> Es ist der „Kontext“. Wird <code>this</code> zerstört,
+löst Qt die Verbindung automatisch – das Lambda wird dann nie mit einem toten <code>this</code> aufgerufen.</div>
+
+<h3>Wem gehört was? (Speicherverwaltung)</h3>
+<table>
+  <tr><th>Technik</th><th>Bedeutung</th><th>Beispiel</th></tr>
+  <tr><td>Parent-Child</td><td>Ein QObject mit Parent wird mit dem Parent gelöscht.</td><td><code>new FloorPlanScene(Mode::Staff, this)</code> im MainWindow</td></tr>
+  <tr><td><code>std::unique_ptr</code></td><td>Eigentum ohne Parent, klar sichtbar im Header.</td><td><code>std::unique_ptr&lt;Event&gt; m_event;</code></td></tr>
+  <tr><td><code>QPointer</code></td><td>Beobachtender Zeiger, wird automatisch <code>nullptr</code>, wenn das Objekt stirbt.</td><td><code>QPointer&lt;Event&gt; m_event;</code> in FloorPlanScene</td></tr>
+  <tr><td>Widget im Layout / ScrollArea / View</td><td>Das Layout bzw. der Container übernimmt den Besitz.</td><td>alles, was <code>setupUi</code> anlegt</td></tr>
+</table>
+<div class="note"><b>Ein echter Fehler aus der Entwicklung:</b> Beim Schließen stürzte das Programm ab. Die Szene ist
+ein Kind des Hauptfensters und wird erst <i>nach</i> dessen Destruktor gelöscht. Beim Löschen sendet sie
+noch <code>selectionChanged</code> – an ein halb zerstörtes Fenster. Die Lösung steht in
+<code>MainWindow::~MainWindow()</code>: <code>m_floorPlan-&gt;disconnect(this);</code></div>
+
+<!-- ======================================================================= -->
+<h2>6. Oberflächen aus .ui-Dateien</h2>
+<p>Die Fenster sind im Qt Designer gebaut (<code>src/ui/*.ui</code>). AUTOUIC erzeugt daraus Klassen, die
+nur Widgets anlegen. Jede Fensterklasse hält ihr <code>Ui</code>-Objekt in einem <code>unique_ptr</code>
+(„Pimpl“-Muster) – so muss der Header <code>ui_mainwindow.h</code> nicht einbinden:</p>
+<pre>// MainWindow.h
+namespace Ui { class MainWindow; }           // Vorwärtsdeklaration reicht
+class MainWindow : public QMainWindow {
+    std::unique_ptr&lt;Ui::MainWindow&gt; m_ui;
+};
+
+// MainWindow.cpp
+#include "ui_mainwindow.h"                    // erst hier
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent), m_ui(std::make_unique&lt;Ui::MainWindow&gt;()) {
+    m_ui-&gt;setupUi(this);                       // legt alle Widgets aus der .ui an
+    m_ui-&gt;mainSplitter-&gt;setSizes({560, 900, 300});
+}</pre>
+<p>Der Destruktor <code>~MainWindow() </code> steht in der .cpp – dort ist <code>Ui::MainWindow</code> vollständig
+bekannt, was <code>unique_ptr</code> zum Löschen braucht.</p>
+
+<h3>Eigene Widgets im Designer: „Promote“</h3>
+<p>Der Designer kennt <code>FloorPlanView</code> und <code>FloorPlanPalette</code> nicht. Man setzt einen
+<code>QGraphicsView</code> bzw. <code>QListWidget</code> ein und „befördert“ ihn. In der .ui-Datei sieht das so aus:</p>
+<pre>&lt;widget class="FloorPlanView" name="floorPlanView"/&gt;
+...
+&lt;customwidget&gt;
+  &lt;class&gt;FloorPlanView&lt;/class&gt;
+  &lt;extends&gt;QGraphicsView&lt;/extends&gt;
+  &lt;header&gt;ui/FloorPlanView.h&lt;/header&gt;
+&lt;/customwidget&gt;</pre>
+
+<h3>Die Fenster und ihre .ui-Dateien</h3>
+<table>
+  <tr><th>.ui-Datei</th><th>Klasse</th><th>Inhalt</th></tr>
+  <tr><td>mainwindow.ui</td><td>MainWindow</td><td>Splitter (Gäste | Plan | Details), Menüs, Werkzeugleiste, Palette-Dock</td></tr>
+  <tr><td>viewer.ui</td><td>ViewerWindow</td><td>Titel + FloorPlanView, Aktion F11</td></tr>
+  <tr><td>guestdialog.ui</td><td>GuestDialog</td><td>Gast anlegen/bearbeiten</td></tr>
+  <tr><td>seatdialog.ui</td><td>SeatDialog</td><td>Platz vergeben, Platzhalter, freigeben</td></tr>
+  <tr><td>importdialog.ui</td><td>ImportDialog</td><td>PDF wählen, Vorschau-Tabelle</td></tr>
+  <tr><td>eventdialog.ui</td><td>EventDialog</td><td>Neue Veranstaltung, Plan-Vorlage</td></tr>
+  <tr><td>tabledialog.ui</td><td>TableDialog</td><td>Tisch hinzufügen (Nummer, Form, Plätze)</td></tr>
+</table>
+
+<!-- ======================================================================= -->
+<h2>7. Model/View: die Gästeliste</h2>
+<p>Qt trennt <b>Daten</b> (Model) von ihrer <b>Darstellung</b> (View). Die <code>QTableView</code> fragt das Model
+für jede sichtbare Zelle: „Was steht in Zeile r, Spalte c, Rolle x?“</p>
+<svg width="680" height="90" viewBox="0 0 680 90">
+  <defs><marker id="d" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+  <g font-size="11.5">
+    <rect x="10" y="20" width="110" height="44" rx="6" fill="#e2efda" stroke="#387d22"/><text x="65" y="47" text-anchor="middle">Event</text>
+    <rect x="170" y="20" width="150" height="44" rx="6" fill="#fff2cc" stroke="#bf9000"/><text x="245" y="40" text-anchor="middle">GuestTableModel</text><text x="245" y="56" text-anchor="middle" font-size="10">liest, speichert nichts</text>
+    <rect x="370" y="20" width="160" height="44" rx="6" fill="#fff2cc" stroke="#bf9000"/><text x="450" y="40" text-anchor="middle">GuestFilterProxyModel</text><text x="450" y="56" text-anchor="middle" font-size="10">Suche, Filter, Sortierung</text>
+    <rect x="580" y="20" width="90" height="44" rx="6" fill="#dae3f3" stroke="#2e75b6"/><text x="625" y="47" text-anchor="middle">QTableView</text>
+    <line x1="120" y1="42" x2="168" y2="42" stroke="#555" marker-end="url(#d)"/>
+    <line x1="320" y1="42" x2="368" y2="42" stroke="#555" marker-end="url(#d)"/>
+    <line x1="530" y1="42" x2="578" y2="42" stroke="#555" marker-end="url(#d)"/>
+  </g>
+</svg>
+<h3>Rollen: dieselbe Zelle, verschiedene Fragen</h3>
+<pre>QVariant GuestTableModel::data(const QModelIndex &amp;index, int role) const {
+    const Guest &amp;guest = m_event-&gt;guests().at(index.row());
+    if (role == Qt::DisplayRole) { ... return guest.fullName(); }       // was angezeigt wird
+    if (role == SortRole)        { ... return guest.roomNumber(); }     // wonach sortiert wird
+    if (role == Qt::ForegroundRole &amp;&amp; index.column() == StatusColumn)
+        return QColor(0x38, 0x7d, 0x22);                                 // grün = platziert
+    ...
+}</pre>
+<p>Die eigene <code>SortRole</code> sorgt dafür, dass Zimmer 22 vor Zimmer 101 kommt (als Zahl, nicht als Text)
+und dass Gäste ohne Gruppe oder Anzeigename beim Sortieren am Ende landen.</p>
+
+<h3>Das Model über Änderungen informieren</h3>
+<table>
+  <tr><th>Situation</th><th>Aufruf</th></tr>
+  <tr><td>Gästeliste hat sich strukturell geändert</td><td><code>beginResetModel()</code> / <code>endResetModel()</code></td></tr>
+  <tr><td>Nur Werte in bestehenden Zellen</td><td><code>emit dataChanged(oben-links, unten-rechts)</code></td></tr>
+  <tr><td>Zeile eingefügt / entfernt (ImportPreviewModel)</td><td><code>beginInsertRows</code>/<code>endInsertRows</code>, <code>beginRemoveRows</code>/<code>endRemoveRows</code></td></tr>
+  <tr><td>Filter im Proxy geändert</td><td><code>beginFilterChange()</code> / <code>endFilterChange()</code></td></tr>
+</table>
+
+<h3>Editierbare Tabelle: die Import-Vorschau</h3>
+<p><code>ImportPreviewModel</code> zeigt, wie man Zellen bearbeitbar macht: <code>flags()</code> liefert
+<code>Qt::ItemIsEditable</code> bzw. <code>Qt::ItemIsUserCheckable</code>, und <code>setData()</code> nimmt die
+Änderung entgegen. Fehlerhafte Zeilen bekommen über <code>Qt::BackgroundRole</code> einen roten Hintergrund.</p>
+
+<!-- ======================================================================= -->
+<h2>8. Graphics View: der Tischplan und sein Editor</h2>
+<p>Der Tischplan nutzt das <b>Graphics View Framework</b>: eine <code>QGraphicsScene</code> enthält viele
+<code>QGraphicsItem</code>s; eine oder mehrere <code>QGraphicsView</code>s zeigen die Szene an.</p>
+<svg width="680" height="175" viewBox="0 0 680 175">
+  <defs><marker id="e" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+  <g font-size="11">
+    <rect x="10" y="10" width="200" height="50" rx="6" fill="#e2efda" stroke="#387d22"/><text x="110" y="32" text-anchor="middle" font-weight="bold">Event::floorPlan()</text><text x="110" y="48" text-anchor="middle">Areas, Tables, Seats (Daten)</text>
+    <rect x="250" y="10" width="200" height="50" rx="6" fill="#fff2cc" stroke="#bf9000"/><text x="350" y="32" text-anchor="middle" font-weight="bold">FloorPlanScene</text><text x="350" y="48" text-anchor="middle">baut Items, färbt sie</text>
+    <rect x="490" y="10" width="180" height="50" rx="6" fill="#dae3f3" stroke="#2e75b6"/><text x="580" y="32" text-anchor="middle" font-weight="bold">FloorPlanView</text><text x="580" y="48" text-anchor="middle">fitInView, Drops</text>
+    <line x1="210" y1="35" x2="248" y2="35" stroke="#555" marker-end="url(#e)"/>
+    <line x1="450" y1="35" x2="488" y2="35" stroke="#555" marker-end="url(#e)"/>
+    <rect x="150" y="95" width="110" height="34" rx="5" fill="#fff" stroke="#999"/><text x="205" y="116" text-anchor="middle">AreaItem</text>
+    <rect x="290" y="95" width="110" height="34" rx="5" fill="#fff" stroke="#999"/><text x="345" y="116" text-anchor="middle">TableItem</text>
+    <rect x="430" y="95" width="110" height="34" rx="5" fill="#fff" stroke="#999"/><text x="485" y="116" text-anchor="middle">LegendItem</text>
+    <rect x="290" y="140" width="110" height="30" rx="5" fill="#fff" stroke="#999"/><text x="345" y="159" text-anchor="middle">SeatItem (Kind)</text>
+    <line x1="350" y1="60" x2="205" y2="93" stroke="#555" marker-end="url(#e)"/>
+    <line x1="350" y1="60" x2="345" y2="93" stroke="#555" marker-end="url(#e)"/>
+    <line x1="350" y1="60" x2="485" y2="93" stroke="#555" marker-end="url(#e)"/>
+    <line x1="345" y1="129" x2="345" y2="138" stroke="#555" marker-end="url(#e)"/>
+  </g>
+</svg>
+<h3>Eigene Items</h3>
+<p>Jedes Item implementiert zwei Methoden: <code>boundingRect()</code> (wo es liegt) und <code>paint()</code> (wie es
+aussieht). Stühle sind <b>Kinder</b> ihres Tisches – wird der Tisch gezogen, wandern sie automatisch mit:</p>
+<pre>auto *tableItem = new TableItem(table);
+addItem(tableItem);
+for (const Seat &amp;seat : table.seats()) {
+    auto *seatItem = new SeatItem(id, round, tableItem);        // Parent = Tisch
+    seatItem-&gt;setPos(seat.position - table.bounds().topLeft()); // Position relativ zum Tisch
+}</pre>
+
+<h3>Mitarbeiter- und TV-Modus mit derselben Klasse</h3>
+<p><code>FloorPlanScene</code> hat einen <code>Mode</code>. Im Modus <code>Public</code> wird ein Platzhalter als „belegt“
+gezeichnet, Tooltips bleiben leer und die Items nehmen keine Maustasten an
+(<code>setAcceptedMouseButtons(Qt::NoButton)</code>). So ist garantiert, dass im Fernseher keine Namen erscheinen.</p>
+
+<h3>Der Editor</h3>
+<ul>
+  <li><b>Verschieben:</b> Im Editor bekommen Items die Flags <code>ItemIsMovable | ItemIsSelectable</code> – Qt erledigt
+      das Ziehen selbst.</li>
+  <li><b>Größe ändern:</b> <code>AreaItem</code> prüft in <code>mousePressEvent</code>, ob die Ecke getroffen wurde, und
+      ändert in <code>mouseMoveEvent</code> seine Größe (<code>prepareGeometryChange()</code> nicht vergessen!).</li>
+  <li><b>Zurückschreiben:</b> Nach dem Loslassen ruft das Item <code>FloorPlanScene::commitMoves()</code>. Dort wird
+      verglichen, welche Items von den Modelldaten abweichen, und das an <code>Event</code> gemeldet.</li>
+</ul>
+<div class="note"><b>Warum <code>QTimer::singleShot(0, …)</code> in <code>commitMoves</code>?</b> Jede Änderung an
+<code>Event</code> löst <code>floorPlanChanged</code> aus, und die Szene baut sich neu – sie löscht dabei alle Items.
+Würde das <i>innerhalb</i> von <code>mouseReleaseEvent</code> passieren, löschte sich das Item selbst, während
+seine eigene Methode noch läuft. Der Timer verschiebt die Änderung, bis die Maus-Behandlung fertig ist.</div>
+
+<h3>Skalieren statt scrollen</h3>
+<pre>void FloorPlanView::fitFloorPlan() {
+    fitInView(scene()-&gt;sceneRect(), Qt::KeepAspectRatio);
+}</pre>
+<p>Wird bei jedem <code>resizeEvent</code> aufgerufen. Die Szene arbeitet in festen Plan-Koordinaten (1420×820),
+die View rechnet Mausklicks automatisch zurück – deshalb treffen Klicks auch im verkleinerten Plan den richtigen Stuhl.</p>
+
+<!-- ======================================================================= -->
+<h2>9. Drag &amp; Drop aus der Palette</h2>
+<svg width="680" height="120" viewBox="0 0 680 120">
+  <defs><marker id="f" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+  <g font-size="10.5">
+    <rect x="5" y="20" width="120" height="56" rx="6" fill="#fff2cc" stroke="#bf9000"/><text x="65" y="40" text-anchor="middle" font-weight="bold">FloorPlanPalette</text><text x="65" y="56" text-anchor="middle">mimeData():</text><text x="65" y="70" text-anchor="middle">Index als Text</text>
+    <rect x="160" y="20" width="120" height="56" rx="6" fill="#dae3f3" stroke="#2e75b6"/><text x="220" y="40" text-anchor="middle" font-weight="bold">FloorPlanView</text><text x="220" y="56" text-anchor="middle">dropEvent()</text><text x="220" y="70" text-anchor="middle">→ elementDropped</text>
+    <rect x="315" y="20" width="120" height="56" rx="6" fill="#fff2cc" stroke="#bf9000"/><text x="375" y="40" text-anchor="middle" font-weight="bold">MainWindow</text><text x="375" y="56" text-anchor="middle">addElement()</text><text x="375" y="70" text-anchor="middle">Nummer vergeben</text>
+    <rect x="470" y="20" width="90" height="56" rx="6" fill="#e2efda" stroke="#387d22"/><text x="515" y="40" text-anchor="middle" font-weight="bold">Event</text><text x="515" y="56" text-anchor="middle">addTable()</text><text x="515" y="70" text-anchor="middle">addArea()</text>
+    <rect x="590" y="20" width="85" height="56" rx="6" fill="#fff2cc" stroke="#bf9000"/><text x="632" y="40" text-anchor="middle" font-weight="bold">Scene</text><text x="632" y="56" text-anchor="middle">rebuild()</text>
+    <line x1="125" y1="48" x2="158" y2="48" stroke="#555" marker-end="url(#f)"/>
+    <line x1="280" y1="48" x2="313" y2="48" stroke="#555" marker-end="url(#f)"/>
+    <line x1="435" y1="48" x2="468" y2="48" stroke="#555" marker-end="url(#f)"/>
+    <line x1="560" y1="48" x2="588" y2="48" stroke="#555" marker-end="url(#f)"/>
+    <text x="560" y="100" font-size="10" fill="#555">floorPlanChanged</text>
+  </g>
+</svg>
+<pre>// FloorPlanPalette – was beim Ziehen mitgeschickt wird
+QMimeData *FloorPlanPalette::mimeData(const QList&lt;QListWidgetItem *&gt; &amp;items) const {
+    auto *data = new QMimeData;
+    data-&gt;setData(ElementTemplate::MimeType, QByteArray::number(items.first()-&gt;data(Qt::UserRole).toInt()));
+    return data;
+}
+
+// FloorPlanView – annehmen nur im Editor und nur mit unserem MIME-Typ
+void FloorPlanView::dragEnterEvent(QDragEnterEvent *event) {
+    if (acceptsDrop(event-&gt;mimeData())) event-&gt;acceptProposedAction();
+    else QGraphicsView::dragEnterEvent(event);
+}</pre>
+<p>Die Palettensymbole werden übrigens mit denselben Item-Klassen gezeichnet wie der Plan
+(<code>FloorPlanPalette::renderIcon</code> rendert eine Wegwerf-Szene in ein <code>QPixmap</code>) – so sieht das Symbol
+immer genau aus wie das spätere Element.</p>
+
+<!-- ======================================================================= -->
+<h2>10. Dialoge, Dateien und die Ereignisschleife</h2>
+<h3>Dialoge ändern nichts selbst</h3>
+<p>Jeder Dialog prüft nur Eingaben und liefert ein Ergebnis. Das Hauptfenster wendet es an. Dadurch kann man Dialoge
+einzeln testen, und die Regeln bleiben in <code>Event</code>.</p>
+<pre>void GuestDialog::accept() {               // überschreibt QDialog::accept
+    const QString problem = validate();
+    if (!problem.isEmpty()) { m_ui-&gt;validationLabel-&gt;setText(problem); return; }  // bleibt offen
+    QDialog::accept();
+}
+
+// MainWindow::onAddGuest
+GuestDialog dialog(*m_event, this);
+if (dialog.exec() == QDialog::Accepted)
+    selectGuest(m_event-&gt;addGuest(dialog.guest()));</pre>
+<p><code>exec()</code> öffnet den Dialog <b>modal</b>: Es läuft eine eigene Ereignisschleife, bis der Dialog geschlossen wird.</p>
+
+<h3>Hilfreiche Qt-Klassen für Dateien</h3>
+<table>
+  <tr><th>Klasse</th><th>Wofür</th><th>Wo</th></tr>
+  <tr><td><code>QJsonDocument</code>, <code>QJsonObject</code></td><td>JSON lesen/schreiben</td><td>EventStorage, FloorPlanStorage</td></tr>
+  <tr><td><code>QSaveFile</code></td><td>Atomar speichern: erst bei <code>commit()</code> wird die alte Datei ersetzt</td><td>alle Speicherfunktionen</td></tr>
+  <tr><td><code>QSettings</code></td><td>Kleine Einstellungen (zuletzt geöffnete Datei, Import-Ordner)</td><td>main.cpp, ImportDialog</td></tr>
+  <tr><td><code>QStandardPaths</code></td><td>Plattformgerechte Ordner, z.&nbsp;B. „Dokumente“</td><td>MainWindow</td></tr>
+  <tr><td><code>QFile(":/…")</code></td><td>Eingebettete Ressource lesen</td><td><code>FloorPlanStorage::defaultFloorPlan()</code></td></tr>
+  <tr><td><code>QPdfWriter</code> + <code>QPainter</code></td><td>PDF erzeugen</td><td>ServiceListPdf, tools/make_sample_pdf.cpp</td></tr>
+</table>
+
+<h3>Die Ereignisschleife und Timer</h3>
+<p><code>QApplication::exec()</code> in <code>main.cpp</code> startet die Ereignisschleife: Sie verteilt Mausklicks,
+Tasten, Neuzeichnen und Timer. Ein Beispiel ist der Autosave:</p>
+<pre>m_autosaveTimer.setSingleShot(true);
+m_autosaveTimer.setInterval(1000);
+connect(m_event.get(), &amp;Event::changed, this, [this] { if (!m_filePath.isEmpty()) m_autosaveTimer.start(); });</pre>
+<p>Jede Änderung startet den Timer neu. Gespeichert wird also erst eine Sekunde nach der <i>letzten</i> Änderung –
+viele schnelle Klicks führen zu einem einzigen Speichervorgang.</p>
+
+<!-- ======================================================================= -->
+<h2>11. Die wichtigsten Abläufe Schritt für Schritt</h2>
+<h3>Protel-Liste importieren</h3>
+<ol>
+  <li><code>ImportDialog::loadFile</code> ruft <code>InhouseListParser::parseFile</code>.</li>
+  <li><code>PdfTextExtractor</code> liest die PDF mit Poppler wortweise und baut aus den Wortpositionen Textzeilen
+      (Wörter auf gleicher Höhe = eine Zeile).</li>
+  <li><code>InhouseListParser::parseLines</code> erkennt Datenzeilen per regulärem Ausdruck
+      (Zimmer, Name, Kategorie, zwei Daten, Erw/Ki …) und vergleicht am Ende mit der Summenzeile.</li>
+  <li><code>ImportPreviewModel</code> zeigt das Ergebnis editierbar an; Hauskonten sind abgewählt.</li>
+  <li>Nach „Importieren“ übergibt <code>MainWindow</code> die Gäste an <code>Event::mergeGuests</code>.</li>
+</ol>
+
+<h3>Stühle für einen Gast per Klick vergeben</h3>
+<ol>
+  <li>Gast in der Liste wählen → <code>onCurrentGuestChanged</code> merkt sich <code>m_selectedGuestId</code>.</li>
+  <li>„Plätze zuweisen …“ → <code>startPendingAssignment</code> setzt <code>m_pendingGuestId</code>.</li>
+  <li>Klick auf einen Stuhl → <code>SeatItem::mouseReleaseEvent</code> → <code>FloorPlanScene::seatClicked</code> →
+      <code>MainWindow::onSeatClicked</code> → <code>assignPendingSeat</code>.</li>
+  <li><code>Event::assignSeat</code> prüft die Regeln und sendet <code>seatChanged</code> – der Stuhl wird rot, die
+      Gästeliste aktualisiert sich, der Fortschrittsbalken wächst.</li>
+  <li>Ist niemand mehr offen, beendet <code>cancelPendingAssignment</code> den Modus.</li>
+</ol>
+
+<h3>Serviceliste als PDF exportieren</h3>
+<ol>
+  <li>„Serviceliste exportieren (PDF) …“ → <code>MainWindow::onExportServiceList</code> fragt nach dem Dateinamen.</li>
+  <li><code>ServiceList::rows</code> baut die Zeilen: pro Gast eine Zeile je Tisch, an dem er sitzt (nach Tisch und
+      Platz sortiert), danach eine Zeile für jede noch offene Person-Gruppe („Ohne Tisch“, nach Zimmer sortiert).</li>
+  <li><code>ServiceListPdf</code> verteilt die Zeilen auf Seiten (44 je Seite, auf der letzten bleibt Platz für die
+      Summenzeile) und zeichnet mit <code>QPainter</code> auf einen <code>QPdfWriter</code>: Kopfkasten mit Schatten wie bei
+      Protel, „Veranstaltung: …“, Spaltenkopf, gepunktete Linie zwischen den Tischen, „Gesamt:“.</li>
+  <li>Gespeichert wird über <code>QSaveFile</code>; danach öffnet <code>QDesktopServices::openUrl</code> die PDF zum Drucken.</li>
+</ol>
+<pre>QPdfWriter writer(device);
+writer.setPageSize(QPageSize(QPageSize::A4));
+writer.setResolution(72);           // 1 Einheit = 1 Punkt – so lässt sich wie auf Papier rechnen
+QPainter painter(&amp;writer);
+drawHeader(painter, event, printedAt, page, pageCount);
+...
+writer.newPage();                    // nächste Seite</pre>
+
+<h3>Einen Tisch umnummerieren</h3>
+<ol>
+  <li>Doppelklick auf den Tisch im Editor → <code>TableItem::mouseDoubleClickEvent</code> → Signal
+      <code>tableDoubleClicked</code>.</li>
+  <li><code>MainWindow::onRenumberTable</code> fragt per <code>QInputDialog::getInt</code> nach der neuen Nummer.</li>
+  <li><code>Event::renumberTable</code> ändert den Plan und verschiebt mit <code>remapOccupancy</code> alle Belegungen
+      von z.&nbsp;B. 203/x nach 250/x.</li>
+  <li><code>floorPlanChanged</code> → Szene, TV-Ansicht, Tisch-Filter und Gästeliste zeigen die neue Nummer.</li>
+</ol>
+
+<!-- ======================================================================= -->
+<h2>12. Dateiformate</h2>
+<h3>Veranstaltung (*.tableio), Version 2 – gekürzt</h3>
+<pre>{
+  "format": "tableio-event",
+  "version": 2,
+  "name": "Silvester 2026",
+  "date": "2026-12-31",
+  "floorPlan": {
+    "format": "tableio-floorplan", "version": 1, "width": 1420, "height": 820,
+    "areas":  [ { "kind": "room", "x": 40, "y": 440, "w": 860, "h": 340 } ],
+    "tables": [ { "number": 203, "shape": "rectangle", "x": 295, "y": 500, "w": 48, "h": 62,
+                  "seats": [ { "number": 1, "x": 282, "y": 546 }, ... ] } ]
+  },
+  "guests": [ { "id": 1, "room": 125, "lastName": "Mertens", "firstName": "Greta", "persons": 2,
+                "state": "Sachsen", "group": "Chor" } ],
+  "seats":  [ { "table": 203, "seat": 1, "guest": 1 },
+              { "table": 704, "seat": 7, "placeholder": "Band" } ]
+}</pre>
+<p>Der Tischplan steckt in der Veranstaltung – auch ein im Editor komplett neu gezeichneter Plan. Dateien der Version 1
+(ohne <code>floorPlan</code>) werden auf den Standardplan gelegt.</p>
+<h3>Tischplan-Vorlage (*.tableplan)</h3>
+<p>Genau der Inhalt von <code>"floorPlan"</code> oben, als eigene Datei. Der eingebaute Standardplan
+<code>resources/default-floorplan.json</code> hat dasselbe Format und wird von
+<code>tools/gen_default_floorplan.py</code> erzeugt.</p>
+
+<!-- ======================================================================= -->
+<h2>13. Tests</h2>
+<p>Alle Tests stecken in einem Programm, <code>tableio_tests</code>. Das Mini-Framework in
+<code>tests/TestFramework.h</code> besteht aus drei Makros:</p>
+<pre>TEST(event_renumber_table_moves_occupancy) {
+    const auto event = smallEvent();
+    event-&gt;assignSeat({1, 1}, 1);
+    CHECK(event-&gt;renumberTable(1, 7));
+    CHECK_EQ(event-&gt;seatsOfGuest(1), (QList&lt;SeatId&gt;{{7, 1}}));
+}</pre>
+<table>
+  <tr><th>Datei</th><th>Prüft</th></tr>
+  <tr><td>test_guest, test_floorplan, test_event, test_event_layout</td><td>das Modell ohne Oberfläche</td></tr>
+  <tr><td>test_storage, test_inhouse_parser, test_service_list</td><td>JSON, PDF-Import, Serviceliste (das erzeugte PDF wird mit dem eigenen Importer zurückgelesen)</td></tr>
+  <tr><td>test_floorplan_scene</td><td>Szene: Items, Klicks, Farben, Neuaufbau, Ziehen</td></tr>
+  <tr><td>test_ui_models, test_ui_dialogs</td><td>Gästeliste, Filter, Sortierung, alle Dialoge</td></tr>
+  <tr><td>test_ui_mainwindow, test_ui_editor, test_ui_palette</td><td>Hauptfenster, Platzwahl, Editor, Drag &amp; Drop, Speichern</td></tr>
+</table>
+<h3>Wie testet man einen modalen Dialog?</h3>
+<p><code>exec()</code> blockiert, bis der Dialog zu ist. Der Trick in <code>TestSupport.cpp</code>: Vor dem Öffnen wird ein Timer
+gestellt. Er feuert in der Ereignisschleife des Dialogs, findet ihn über
+<code>QApplication::activeModalWidget()</code> und klickt einen Knopf:</p>
+<pre>support::clickMessageBoxButton(QStringLiteral("Entfernen"));   // Timer stellen
+child&lt;QAction&gt;(f.window, "actionRemoveTable")-&gt;trigger();       // öffnet die Rückfrage</pre>
+<p>Ausführen: <code>tableio_tests</code> (alle) oder <code>tableio_tests editor</code> (nur Tests mit „editor“ im Namen).</p>
+
+<!-- ======================================================================= -->
+<h2>14. Checkliste und Ideen zum Weiterlernen</h2>
+<h3>Zum Kontrollieren</h3>
+<table>
+  <tr><th>Prüfen</th><th>Wo</th></tr>
+  <tr><td>Stimmen die Regeln (z.&nbsp;B. Platzhalter überschreiben keinen Gast)?</td><td><code>Event.cpp</code> + <code>test_event*.cpp</code></td></tr>
+  <tr><td>Erscheinen in der TV-Ansicht nirgends Namen oder Notizen?</td><td><code>FloorPlanScene::refreshSeat</code></td></tr>
+  <tr><td>Werden echte Gästedaten nie eingecheckt?</td><td><code>.gitignore</code> (*.pdf, *.tableio)</td></tr>
+  <tr><td>Liest der Import deine echte Liste vollständig?</td><td><code>TABLEIO_REAL_PDF=… tableio_tests pdf_import_optional</code></td></tr>
+</table>
+
+<h3>Übungen, um Qt 6 besser kennenzulernen</h3>
+<div class="learn"><b>1. Rückgängig machen (QUndoStack).</b> Jede Editor-Aktion als <code>QUndoCommand</code> mit
+<code>redo()</code>/<code>undo()</code> verpacken; <code>QUndoStack::createUndoAction</code> liefert fertige
+Menüeinträge für Strg+Z/Strg+Y.</div>
+<div class="learn"><b>2. Zoomen im Plan.</b> In <code>FloorPlanView::wheelEvent</code> mit gedrückter Strg-Taste
+<code>scale(1.15, 1.15)</code> aufrufen und das automatische <code>fitInView</code> abschalten, solange gezoomt ist.</div>
+<div class="learn"><b>3. Übersetzbarkeit.</b> Die Texte stehen als <code>QStringLiteral("…")</code> im Code. Mit
+<code>tr("…")</code>, <code>qt_add_translations</code> in CMake und dem Qt Linguist ließe sich eine englische
+Oberfläche ergänzen.</div>
+<div class="learn"><b>4. Eigene Vorlagen in der Palette.</b> Ein markierter Tisch könnte per Rechtsklick „als
+Palettenelement speichern“ – dafür <code>ElementTemplate</code> um eine gespeicherte Liste erweitern und im Event
+oder in <code>QSettings</code> ablegen.</div>
+<div class="learn"><b>5. Raum mitsamt Tischen verschieben.</b> Beim Ziehen eines <code>AreaItem</code> alle
+<code>TableItem</code>s finden, die in seinem Rechteck liegen (<code>scene()-&gt;items(rect)</code>), und mitbewegen.</div>
+<div class="learn"><b>6. Drucken.</b> Den Tischplan mit <code>QPrinter</code> und <code>QGraphicsScene::render</code> als
+Aushang drucken – mit Namen für die Rezeption oder ohne für die Gäste.</div>
+
+<h3>Wo du in der Qt-Dokumentation weiterliest</h3>
+<table>
+  <tr><th>Thema</th><th>Stichwort in der Qt-Doku</th></tr>
+  <tr><td>Signale &amp; Slots</td><td>„Signals &amp; Slots“, „QObject“</td></tr>
+  <tr><td>Model/View</td><td>„Model/View Programming“, „QAbstractTableModel“, „QSortFilterProxyModel“</td></tr>
+  <tr><td>Grafik</td><td>„Graphics View Framework“, „QGraphicsItem“</td></tr>
+  <tr><td>Drag &amp; Drop</td><td>„Drag and Drop“, „QMimeData“</td></tr>
+  <tr><td>CMake</td><td>„Building with CMake“, „qt_add_executable“, „qt_add_resources“</td></tr>
+</table>
+
+</body>
+</html>

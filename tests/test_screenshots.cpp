@@ -1,0 +1,110 @@
+#include "TestFramework.h"
+#include "TestSupport.h"
+
+#include "ui/FloorPlanScene.h"
+#include "ui/GuestDialog.h"
+#include "ui/ImportDialog.h"
+#include "ui/MainWindow.h"
+#include "ui/SeatDialog.h"
+#include "ui/TableDialog.h"
+#include "ui/ViewerWindow.h"
+
+#include <QAction>
+#include <QApplication>
+#include <QDir>
+#include <QPushButton>
+
+namespace {
+
+/// Fills the event with the invented sample list and seats part of the guests.
+void fillWithDemoData(Event &event) {
+    ImportDialog import;
+    import.loadFile(support::samplePdfPath());
+    event.mergeGuests(import.guests(), true);
+
+    const QStringList states = {QStringLiteral("Sachsen"), QStringLiteral("Berlin"), QStringLiteral("Bayern"),
+                                QStringLiteral("Mecklenburg-Vorpommern")};
+    const QStringList groups = {QStringLiteral("Kegelclub"), QString(), QStringLiteral("Chor"), QString(), QString()};
+    int index = 0;
+    for (const Guest &original : event.guests()) {
+        Guest guest = original;
+        guest.setState(states.at(index % states.size()));
+        guest.setGroup(groups.at(index % groups.size()));
+        if (index % 3 == 0) {
+            guest.setDisplayName(QStringLiteral("Familie %1").arg(guest.lastName()));
+        }
+        event.updateGuest(guest);
+        ++index;
+    }
+
+    event.setPlaceholder({704, 7}, QStringLiteral("Band"));
+    event.setPlaceholder({704, 8}, QStringLiteral("Band"));
+    event.setPlaceholder({213, 4}, QStringLiteral("für Nachzügler freihalten"));
+
+    // The first 30 rooms get adjacent seats, the rest stays open.
+    int placedGuests = 0;
+    for (const Guest &guest : event.guests()) {
+        if (placedGuests == 30) {
+            break;
+        }
+        for (const SeatId start : event.floorPlan().allSeats()) {
+            const QList<SeatId> seats = event.suggestSeats(start, guest.personCount());
+            if (seats.size() == guest.personCount()) {
+                for (const SeatId seat : seats) {
+                    event.assignSeat(seat, guest.id());
+                }
+                ++placedGuests;
+                break;
+            }
+        }
+    }
+}
+
+} // namespace
+
+// Optional: writes pictures of all windows with invented data, e.g. for the README.
+//   TABLEIO_SCREENSHOT_DIR=docs/screenshots  tableio_tests screenshots
+TEST(screenshots_of_all_windows) {
+    const QString directory = qEnvironmentVariable("TABLEIO_SCREENSHOT_DIR");
+    if (directory.isEmpty()) {
+        return;
+    }
+    QDir().mkpath(directory);
+    const auto save = [&directory](QWidget &widget, const char *name) {
+        CHECK(widget.grab().save(QDir(directory).filePath(QString::fromLatin1(name))));
+    };
+
+    MainWindow window;
+    window.resize(1760, 950);
+    window.event()->setName(QStringLiteral("Silvester 2026"));
+    fillWithDemoData(*window.event());
+    QApplication::processEvents();
+
+    window.selectGuest(window.event()->guestByRoom(421)->id());
+    support::child<QPushButton>(window, "assignSeatsButton")->click();   // picking chairs for room 421
+    save(window, "mainwindow-guest.png");
+
+    window.selectSeat({213, 4});
+    save(window, "mainwindow-seat.png");
+
+    support::child<QAction>(window, "actionEditFloorPlan")->setChecked(true);
+    window.floorPlanScene()->selectTableInEditor(205);
+    save(window, "mainwindow-editor.png");
+    support::child<QAction>(window, "actionEditFloorPlan")->setChecked(false);
+
+    window.viewerWindow()->resize(1280, 760);
+    save(*window.viewerWindow(), "tv-view.png");
+
+    ImportDialog import;
+    import.loadFile(support::samplePdfPath());
+    save(import, "import-dialog.png");
+
+    SeatDialog seat(*window.event(), {706, 1});
+    seat.preselectGuest(window.event()->guestByRoom(425)->id());
+    save(seat, "seat-dialog.png");
+
+    TableDialog table(window.event()->floorPlan());
+    save(table, "table-dialog.png");
+
+    window.event()->setModified(false);
+}

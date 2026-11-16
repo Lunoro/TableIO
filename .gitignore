@@ -1,0 +1,19 @@
+# --- Build ---
+/build/
+/cmake-build-*/
+vcpkg_installed/
+
+# --- Lokale Einstellungen (rechnerspezifische Pfade) ---
+CMakeUserPresets.json
+
+# --- IDEs / Betriebssystem ---
+/.idea/
+/.vscode/
+*.user
+.DS_Store
+Thumbs.db
+
+*.pdf
+*.xlsx
+*.tableio
+/samples/**
