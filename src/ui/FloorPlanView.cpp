@@ -43,10 +43,10 @@ void FloorPlanView::fitFloorPlan() {
     }
 }
 
-bool FloorPlanView::acceptsDrop(const QMimeData *data) const {
+bool FloorPlanView::acceptsDrop(const QMimeData *payload) const {
     const auto *planScene = qobject_cast<const FloorPlanScene *>(scene());
-    return data != nullptr && planScene != nullptr && planScene->isEditMode()
-           && data->hasFormat(QString::fromLatin1(ElementTemplate::MimeType));
+    return payload != nullptr && planScene != nullptr && planScene->isEditMode()
+           && payload->hasFormat(QString::fromLatin1(ElementTemplate::MimeType));
 }
 
 // The default QGraphicsView drag handling would pass the drag on to the scene

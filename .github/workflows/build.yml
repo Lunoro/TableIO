@@ -1,0 +1,138 @@
+# Builds TableIO for Windows (x64) and macOS (Apple Silicon), runs the tests and
+# provides one download per platform:
+#   - after every run:        under "Artifacts" on the page of the run
+#   - for tags like v1.0.0:   as the two files of a GitHub release
+name: Build
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+    # Changes to the documentation alone need no new build (saves Actions minutes)
+    paths-ignore:
+      - "docs/**"
+      - "**.md"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # Same vcpkg version as on the development PC, hence the same Qt and Poppler
+  VCPKG_COMMIT: 4f973280dd95e3902b3410933fb2ce108bb29d1d
+
+jobs:
+  windows:
+    name: Windows (x64)
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Visual Studio
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Set up vcpkg
+        shell: pwsh
+        run: |
+          $root  = Join-Path $env:RUNNER_TEMP "vcpkg"
+          $cache = Join-Path $env:RUNNER_TEMP "vcpkg-cache"
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git $root
+          git -C $root checkout --quiet $env:VCPKG_COMMIT
+          & "$root\bootstrap-vcpkg.bat" -disableMetrics
+          New-Item -ItemType Directory -Force $cache | Out-Null
+          "VCPKG_ROOT=$root"                  >> $env:GITHUB_ENV
+          "VCPKG_DEFAULT_BINARY_CACHE=$cache" >> $env:GITHUB_ENV
+
+      # vcpkg's finished packages are kept between runs. Without them the first
+      # run builds Qt from source, which takes about half an hour.
+      - name: Restore vcpkg packages
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: vcpkg-windows-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+
+      - name: Configure
+        run: cmake --preset windows-msvc-release
+
+      - name: Save vcpkg packages
+        if: steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-cache
+          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
+
+      - name: Build
+        run: cmake --build --preset windows-msvc-release
+
+      - name: Test
+        run: ctest --preset windows-msvc-release
+
+      - name: Package
+        run: cpack --preset windows-msvc-release
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: TableIO-Windows-x64
+          path: build/windows-msvc-release/package/*.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS (Apple Silicon)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt, Poppler and Ninja
+        run: brew install qt poppler pkgconf ninja
+
+      - name: Configure
+        run: cmake --preset macos-release
+
+      - name: Build
+        run: cmake --build --preset macos-release
+
+      - name: Test
+        run: ctest --preset macos-release
+
+      # hdiutil on GitHub's Macs occasionally fails with "Resource busy"
+      - name: Package
+        run: |
+          for attempt in 1 2 3; do
+            if cpack --preset macos-release; then exit 0; fi
+            echo "cpack failed (attempt $attempt), trying again"
+            sleep 15
+          done
+          exit 1
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: TableIO-macOS-arm64
+          path: build/macos-release/package/*.dmg
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

@@ -64,10 +64,12 @@ QString describe(const T &value) {
         }                                                                           \
     } while (false)
 
+// The values are copied on purpose: "actual" may be a reference into a temporary
+// (e.g. dialog.guests().first().lastName()) that dies at the end of the line.
 #define CHECK_EQ(actual, expected)                                                  \
     do {                                                                            \
-        const auto &actualValue = (actual);                                         \
-        const auto &expectedValue = (expected);                                     \
+        const auto actualValue = (actual);                                          \
+        const auto expectedValue = (expected);                                      \
         if (!(actualValue == expectedValue)) {                                      \
             testing::reportFailure(__FILE__, __LINE__,                              \
                 QStringLiteral("CHECK_EQ(" #actual ", " #expected "): is %1, expected %2") \

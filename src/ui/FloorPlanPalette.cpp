@@ -61,8 +61,8 @@ QMimeData *FloorPlanPalette::mimeData(const QList<QListWidgetItem *> &items) con
     if (items.isEmpty()) {
         return nullptr;
     }
-    auto *data = new QMimeData;
-    data->setData(QString::fromLatin1(ElementTemplate::MimeType),
-                  QByteArray::number(items.first()->data(Qt::UserRole).toInt()));
-    return data;
+    auto *payload = new QMimeData;
+    payload->setData(QString::fromLatin1(ElementTemplate::MimeType),
+                     QByteArray::number(items.first()->data(Qt::UserRole).toInt()));
+    return payload;
 }

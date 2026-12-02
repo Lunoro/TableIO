@@ -1,18 +1,35 @@
 {
   "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
   "configurePresets": [
     {
       "name": "base",
       "hidden": true,
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/${presetName}",
+      "binaryDir": "${sourceDir}/build/${presetName}"
+    },
+    {
+      "name": "vcpkg",
+      "hidden": true,
+      "description": "Qt and Poppler are built by vcpkg (needs the environment variable VCPKG_ROOT)",
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
     },
     {
+      "name": "windows",
+      "hidden": true,
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" }
+    },
+    {
+      "name": "macos",
+      "hidden": true,
+      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
+      "cacheVariables": { "CMAKE_OSX_ARCHITECTURES": "arm64" }
+    },
+
+    {
       "name": "windows-mingw-debug",
       "displayName": "Windows (MinGW) Debug",
-      "inherits": "base",
-      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
+      "inherits": ["base", "vcpkg", "windows"],
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "VCPKG_TARGET_TRIPLET": "x64-mingw-dynamic",
@@ -26,23 +43,120 @@
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     },
     {
+      "name": "windows-msvc-release",
+      "displayName": "Windows (Visual Studio) Release",
+      "description": "Needs the Visual Studio developer environment (x64)",
+      "inherits": ["base", "vcpkg", "windows"],
+      "architecture": { "value": "x64", "strategy": "external" },
+      "toolset": { "value": "host=x64", "strategy": "external" },
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "cl",
+        "VCPKG_TARGET_TRIPLET": "x64-windows-release",
+        "VCPKG_HOST_TRIPLET": "x64-windows-release"
+      }
+    },
+
+    {
+      "name": "macos-release",
+      "displayName": "macOS Apple Silicon Release (Homebrew)",
+      "description": "Needs: brew install qt poppler pkgconf ninja",
+      "inherits": ["base", "macos"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "/opt/homebrew"
+      }
+    },
+    {
       "name": "macos-debug",
-      "displayName": "macOS Debug",
-      "inherits": "base",
-      "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
+      "displayName": "macOS Apple Silicon Debug (Homebrew)",
+      "inherits": "macos-release",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
     },
     {
-      "name": "macos-release",
-      "displayName": "macOS Release",
-      "inherits": "macos-debug",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+      "name": "macos-vcpkg-release",
+      "displayName": "macOS Apple Silicon Release (vcpkg)",
+      "description": "Alternative to Homebrew: vcpkg builds Qt and Poppler (takes a while the first time)",
+      "inherits": ["base", "vcpkg", "macos"],
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VCPKG_TARGET_TRIPLET": "arm64-osx",
+        "VCPKG_HOST_TRIPLET": "arm64-osx"
+      }
     }
   ],
+
   "buildPresets": [
-    { "name": "windows-mingw-debug", "configurePreset": "windows-mingw-debug" },
+    { "name": "windows-mingw-debug",   "configurePreset": "windows-mingw-debug" },
     { "name": "windows-mingw-release", "configurePreset": "windows-mingw-release" },
-    { "name": "macos-debug", "configurePreset": "macos-debug" },
-    { "name": "macos-release", "configurePreset": "macos-release" }
+    { "name": "windows-msvc-release",  "configurePreset": "windows-msvc-release" },
+    { "name": "macos-release",         "configurePreset": "macos-release" },
+    { "name": "macos-debug",           "configurePreset": "macos-debug" },
+    { "name": "macos-vcpkg-release",   "configurePreset": "macos-vcpkg-release" }
+  ],
+
+  "testPresets": [
+    {
+      "name": "test-defaults",
+      "hidden": true,
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "windows-mingw-debug",   "inherits": "test-defaults", "configurePreset": "windows-mingw-debug" },
+    { "name": "windows-mingw-release", "inherits": "test-defaults", "configurePreset": "windows-mingw-release" },
+    { "name": "windows-msvc-release",  "inherits": "test-defaults", "configurePreset": "windows-msvc-release" },
+    { "name": "macos-release",         "inherits": "test-defaults", "configurePreset": "macos-release" },
+    { "name": "macos-debug",           "inherits": "test-defaults", "configurePreset": "macos-debug" },
+    { "name": "macos-vcpkg-release",   "inherits": "test-defaults", "configurePreset": "macos-vcpkg-release" }
+  ],
+
+  "packagePresets": [
+    { "name": "windows-mingw-release", "configurePreset": "windows-mingw-release" },
+    { "name": "windows-msvc-release",  "configurePreset": "windows-msvc-release" },
+    { "name": "macos-release",         "configurePreset": "macos-release" },
+    { "name": "macos-vcpkg-release",   "configurePreset": "macos-vcpkg-release" }
+  ],
+
+  "workflowPresets": [
+    {
+      "name": "windows-mingw-release",
+      "displayName": "Windows (MinGW): bauen, testen, ZIP erzeugen",
+      "steps": [
+        { "type": "configure", "name": "windows-mingw-release" },
+        { "type": "build",     "name": "windows-mingw-release" },
+        { "type": "test",      "name": "windows-mingw-release" },
+        { "type": "package",   "name": "windows-mingw-release" }
+      ]
+    },
+    {
+      "name": "windows-msvc-release",
+      "displayName": "Windows (Visual Studio): bauen, testen, ZIP erzeugen",
+      "steps": [
+        { "type": "configure", "name": "windows-msvc-release" },
+        { "type": "build",     "name": "windows-msvc-release" },
+        { "type": "test",      "name": "windows-msvc-release" },
+        { "type": "package",   "name": "windows-msvc-release" }
+      ]
+    },
+    {
+      "name": "macos-release",
+      "displayName": "macOS (Homebrew): bauen, testen, DMG erzeugen",
+      "steps": [
+        { "type": "configure", "name": "macos-release" },
+        { "type": "build",     "name": "macos-release" },
+        { "type": "test",      "name": "macos-release" },
+        { "type": "package",   "name": "macos-release" }
+      ]
+    },
+    {
+      "name": "macos-vcpkg-release",
+      "displayName": "macOS (vcpkg): bauen, testen, DMG erzeugen",
+      "steps": [
+        { "type": "configure", "name": "macos-vcpkg-release" },
+        { "type": "build",     "name": "macos-vcpkg-release" },
+        { "type": "test",      "name": "macos-vcpkg-release" },
+        { "type": "package",   "name": "macos-vcpkg-release" }
+      ]
+    }
   ]
 }

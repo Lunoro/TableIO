@@ -9,7 +9,7 @@ Fenster für den Fernseher im Gästebereich zeigt denselben Plan, aber nur
 
 ![Mitarbeiteransicht](docs/screenshots/mainwindow-guest.png)
 
-> Alle Daten in den Screenshots und in `samples/` sind erfunden.
+> Alle Daten in den Screenshots sind erfunden.
 
 ## Funktionen
 
@@ -33,38 +33,73 @@ Fenster für den Fernseher im Gästebereich zeigt denselben Plan, aber nur
 - **Import** der Protel-Liste „Im Haus“ (PDF) mit Vorschau, Korrektur und Gegenprobe über die Summenzeile
 - **Serviceliste als PDF** (Strg+P): alle Gäste mit Tisch, Plätzen und dem Text fürs Namensschild,
   sortiert nach Tisch – wer noch keinen Platz hat, steht unten unter „Ohne Tisch“. Kopf, Spalten
-  und Summenzeile sind wie bei der Protel-Liste aufgebaut (Beispiel: `samples/serviceliste-beispiel.pdf`)
+  und Summenzeile sind wie bei der Protel-Liste aufgebaut
 - **TV-Ansicht** (Strg+T, Vollbild mit F11)
 - **Speichern** als `.tableio`-Datei samt eigenem Tischplan, danach automatisches Speichern
   nach jeder Änderung
 
+## Herunterladen
+
+Bei jedem Push baut GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml))
+TableIO für **Windows (x64)** und **macOS (Apple Silicon)**, lässt alle Tests laufen und stellt
+je eine Datei bereit:
+
+- auf der Seite des Laufs unter *Actions* → *Artifacts*: `TableIO-Windows-x64` und `TableIO-macOS-arm64`
+- bei einem Tag wie `v1.0.0` zusätzlich als Release mit genau diesen zwei Dateien:
+  `TableIO-1.0.0-Windows-x64.zip` und `TableIO-1.0.0-macOS-arm64.dmg`
+
+Windows: ZIP entpacken und `TableIO.exe` starten – alles Nötige liegt daneben.
+macOS: DMG öffnen und TableIO in den Programme-Ordner ziehen. Die App ist nicht von Apple
+beglaubigt; beim ersten Start deshalb per Rechtsklick → „Öffnen“ zulassen.
+
 ## Bauen
 
-Voraussetzungen: CMake ≥ 3.25, Ninja, ein C++20-Compiler und [vcpkg](https://vcpkg.io).
-Die Abhängigkeiten (Qt, Poppler) stehen in `vcpkg.json` und werden beim
-ersten Konfigurieren automatisch gebaut – das dauert beim ersten Mal lange.
+Voraussetzungen: CMake ≥ 3.25 und Ninja. Alles Weitere steckt in den Presets
+([`CMakePresets.json`](CMakePresets.json)); ein Workflow-Preset konfiguriert, baut, testet und
+packt in einem Schritt.
+
+| Plattform | Qt und Poppler kommen von | Ein Befehl für alles |
+| --- | --- | --- |
+| Windows, MinGW (z. B. aus CLion) | vcpkg | `cmake --workflow --preset windows-mingw-release` |
+| Windows, Visual Studio | vcpkg | `cmake --workflow --preset windows-msvc-release` |
+| macOS, Apple Silicon | Homebrew | `cmake --workflow --preset macos-release` |
+| macOS, Apple Silicon | vcpkg | `cmake --workflow --preset macos-vcpkg-release` |
+
+**vcpkg:** Die Umgebungsvariable `VCPKG_ROOT` muss auf vcpkg zeigen. Qt und Poppler werden beim
+ersten Konfigurieren gebaut (siehe `vcpkg.json`) – das dauert beim ersten Mal lange.
+Rechnerspezifische Pfade gehören in eine eigene `CMakeUserPresets.json` (wird nicht eingecheckt).
+
+**macOS mit Homebrew:**
 
 ```bash
-cmake --preset windows-mingw-debug
+brew install qt poppler pkgconf ninja
 ```
 
 ```bash
-cmake --build --preset windows-mingw-debug
+cmake --workflow --preset macos-release
 ```
 
-Die Presets erwarten die Umgebungsvariable `VCPKG_ROOT`. Rechnerspezifische Pfade
-gehören in eine eigene `CMakeUserPresets.json` (wird nicht eingecheckt). In CLion
-wählt man das Preset unter *Settings → Build, Execution, Deployment → CMake*.
+**Visual Studio:** in der „x64 Native Tools Command Prompt“ bauen, damit der Compiler gefunden wird.
+
+**CLion:** unter *Settings → Build, Execution, Deployment → CMake* das passende Preset-Profil
+aktivieren (unter Windows z. B. `windows-mingw-debug`) und das Profil „Debug“ deaktivieren.
+
+Die Programme liegen danach in `build/<preset>/bin/` (auf dem Mac als `TableIO.app`) und starten
+von dort auch per Doppelklick. `cmake --install build/<preset>` stellt eine eigenständige Version in
+`build/<preset>/install/` zusammen, `cpack --preset <preset>` das ZIP bzw. DMG in
+`build/<preset>/package/`.
 
 ## Tests
 
 ```bash
-ctest --test-dir build/windows-mingw-debug --output-on-failure
+ctest --preset windows-mingw-debug
 ```
 
-Oder direkt `build/<preset>/tableio_tests` starten; ein Argument filtert nach
+Oder direkt `build/<preset>/bin/tableio_tests` starten; ein Argument filtert nach
 Testnamen (`tableio_tests parser`). Die Tests decken Modell, Speichern, PDF-Import,
-Export, die Qt-Modelle, alle Dialoge und das Hauptfenster ab.
+Serviceliste, die Qt-Modelle, alle Dialoge, den Editor und das Hauptfenster ab. Ihre
+Eingabe – eine erfundene Protel-Liste – erzeugt der Build selbst mit `tools/make_sample_pdf`
+(unter `build/<preset>/tests/samples/`); das Repository braucht keine Testdateien.
 
 Drei Tests laufen nur, wenn eine Umgebungsvariable gesetzt ist:
 
@@ -98,8 +133,16 @@ src/
 resources/            Standard-Tischplan (wird einkompiliert)
 tests/                Tests mit eigenem Mini-Framework (TestFramework.h)
 tools/                Generatoren für Standard-Tischplan und Beispiel-PDF
-samples/              erfundene Protel-Liste zum Ausprobieren
+cmake/                CMake-Module
+  TableIODependencies     Qt und Poppler finden (vcpkg oder Homebrew/pkg-config)
+  TableIOCompilerOptions  Warnungen und UTF-8 für den eigenen Code
+  TableIORuntime          Qt-Plugins neben die Programme im Build-Ordner kopieren
+  TableIOPackaging        Installation, macdeployqt, ZIP/DMG mit CPack
+.github/workflows/    GitHub Action: Windows- und macOS-Version bauen, testen, bereitstellen
 ```
+
+Jeder Ordner mit Code hat eine eigene, kurze `CMakeLists.txt`; die oberste bindet sie nur
+noch zusammen.
 
 Die Abhängigkeiten zeigen nur in eine Richtung: `ui` → `io` → `model`.
 
@@ -124,18 +167,21 @@ python tools/gen_default_floorplan.py resources/default-floorplan.json
 
 Für einzelne Veranstaltungen ist das nicht nötig – dafür gibt es den Editor in der App.
 
-### Beispiel-PDF neu erzeugen
+### Beispiel-PDF zum Ausprobieren
+
+Eine erfundene Protel-Liste für den Import liegt nach dem Bauen unter
+`build/<preset>/tests/samples/inhouse-sample.pdf`. Von Hand erzeugen:
 
 ```bash
-build/<preset>/make_sample_pdf samples/inhouse-sample.pdf
+build/<preset>/bin/make_sample_pdf inhouse-sample.pdf
 ```
 
 ## Datenschutz
 
 Die Anwendung verarbeitet Namen von Hotelgästen. Echte Listen, Exporte und gespeicherte
-Veranstaltungen gehören nicht ins Repository – `.gitignore` schließt `*.pdf`, `*.xlsx`
-und `*.tableio` außerhalb von `samples/` aus – also auch exportierte Servicelisten. Gespeichert wird nur lokal, es gibt keine
-Netzwerkverbindung.
+Veranstaltungen gehören nicht ins Repository – `.gitignore` schließt `*.pdf`, `*.tableio`
+und den Ordner `samples/` aus, also auch exportierte Servicelisten. Gespeichert wird nur lokal,
+es gibt keine Netzwerkverbindung.
 
 ## Lizenz
 

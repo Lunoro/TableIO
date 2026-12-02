@@ -38,5 +38,5 @@ protected:
 private:
     void fitFloorPlan();
     /// Only palette entries, and only while the editor is on.
-    [[nodiscard]] bool acceptsDrop(const QMimeData *data) const;
+    [[nodiscard]] bool acceptsDrop(const QMimeData *payload) const;
 };

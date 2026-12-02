@@ -59,7 +59,7 @@
     <li>Tests</li>
     <li>Checkliste zum Kontrollieren und Ideen zum Weiterlernen</li>
   </ol>
-  <p class="small">Alle Namen in den Abbildungen sind erfunden (Beispieldaten aus <code>samples/</code>).</p>
+  <p class="small">Alle Namen in den Abbildungen sind erfunden.</p>
 </div>
 
 <!-- ======================================================================= -->
@@ -96,17 +96,19 @@ zeigt Gästen auf einem Fernseher, welche Plätze noch frei sind – ohne Namen.
 <h2>2. Projekt und Build</h2>
 <h3>Ordner</h3>
 <pre>TableIO/
-  CMakeLists.txt        Build-Beschreibung (Targets, Abhängigkeiten)
-  CMakePresets.json     vorgefertigte Konfigurationen (Ninja + vcpkg)
+  CMakeLists.txt        bindet alles zusammen: Einstellungen, Module, Unterordner
+  CMakePresets.json     Konfigurationen für Windows (MinGW/MSVC) und macOS (Homebrew/vcpkg)
   vcpkg.json            benötigte Bibliotheken: qtbase, poppler
+  cmake/                CMake-Module (Abhängigkeiten, Compiler, Laufzeit, Pakete)
   resources/            Standard-Tischplan als JSON (wird einkompiliert)
+  src/CMakeLists.txt    tableio_core, tableio_ui und die Anwendung TableIO
   src/model/            Fachlogik, kennt keine Fenster
   src/io/               Dateien: JSON, PDF lesen und schreiben
   src/ui/               Fenster, Dialoge, Qt-Modelle, .ui-Dateien
   src/main.cpp          Einstiegspunkt
   tests/                ein Testprogramm mit eigenem Mini-Framework
   tools/                Generatoren (Standard-Tischplan, Beispiel-PDF)
-  samples/              erfundene Protel-Liste</pre>
+  .github/workflows/    GitHub Action: Windows- und macOS-Version bauen</pre>
 
 <h3>Die CMake-Targets</h3>
 <svg width="680" height="210" viewBox="0 0 680 210">
@@ -131,13 +133,43 @@ zeigt Gästen auf einem Fernseher, welche Plätze noch frei sind – ohne Namen.
 den Code, der auch im Programm läuft. Poppler und Qt6 Gui (für <code>QPdfWriter</code>) sind <code>PRIVATE</code> an
 <code>tableio_core</code> gebunden: Kein anderer Teil des Projekts sieht sie.</p>
 
+<h3>Die oberste CMakeLists.txt</h3>
+<p>Sie enthält nur noch, was für das ganze Projekt gilt, und bindet die Teile zusammen. Die Details stehen
+in kleinen Modulen im Ordner <code>cmake/</code> und in je einer kurzen <code>CMakeLists.txt</code> pro Ordner:</p>
+<pre>include(TableIODependencies)     # Qt 6 und Poppler
+include(TableIOCompilerOptions)  # Warnungen und UTF-8: Target tableio_options
+include(TableIORuntime)          # Qt-Plugins neben die Programme: tableio_use_runtime()
+
+add_subdirectory(src)            # tableio_core, tableio_ui und die Anwendung TableIO
+add_subdirectory(tools)          # make_sample_pdf
+add_subdirectory(tests)          # tableio_tests
+
+include(TableIOPackaging)        # Installation und Pakete: ZIP unter Windows, DMG unter macOS</pre>
+<table>
+  <tr><th>Modul</th><th>Aufgabe</th></tr>
+  <tr><td><code>TableIODependencies</code></td><td>Findet Qt und Poppler – über vcpkg (CMake-Paket) oder Homebrew (pkg-config) – und bietet
+      beides unter <code>TableIO::Poppler</code> an. Fehlt etwas, steht in der Meldung, was zu tun ist.</td></tr>
+  <tr><td><code>TableIOCompilerOptions</code></td><td>Ein „Interface-Target“ mit Warnungen und <code>/utf-8</code> für MSVC; nur der eigene Code
+      linkt es, Qt und Poppler bleiben unberührt.</td></tr>
+  <tr><td><code>TableIORuntime</code></td><td>Kopiert unter Windows Qt-Plugins und die MinGW-Laufzeit in den Build-Ordner, damit die Programme
+      dort auch per Doppelklick starten.</td></tr>
+  <tr><td><code>TableIOPackaging</code></td><td><code>cmake --install</code> und CPack: unter Windows sammelt CMake alle DLLs selbst ein
+      (<code>RUNTIME_DEPENDENCIES</code>), unter macOS macht <code>macdeployqt</code> die App eigenständig.</td></tr>
+</table>
+
+<h3>Presets: ein Befehl für alles</h3>
+<p><code>CMakePresets.json</code> beschreibt die Konfigurationen. Ein <b>Workflow-Preset</b> konfiguriert, baut, testet
+und packt in einem Schritt – genau das tut auch die GitHub Action:</p>
+<pre>cmake --workflow --preset windows-mingw-release   # Windows, ZIP
+cmake --workflow --preset macos-release           # macOS Apple Silicon mit Homebrew, DMG</pre>
+
 <h3>Was Qt beim Bauen automatisch erledigt</h3>
-<pre>find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
-qt_standard_project_setup()   # schaltet AUTOMOC und AUTOUIC ein
+<pre>qt_standard_project_setup(REQUIRES 6.9)   # AUTOMOC, AUTOUIC und Qts CMake-Regeln
 
 qt_add_resources(tableio_core floorplans
-        PREFIX "/floorplans" BASE resources
-        FILES resources/default-floorplan.json)</pre>
+    PREFIX "/floorplans"
+    BASE "${PROJECT_SOURCE_DIR}/resources"
+    FILES "${PROJECT_SOURCE_DIR}/resources/default-floorplan.json")</pre>
 <table>
   <tr><th>Werkzeug</th><th>Was es tut</th><th>Beispiel im Projekt</th></tr>
   <tr><td><b>moc</b> (Meta-Object-Compiler)</td><td>Liest Klassen mit <code>Q_OBJECT</code> und erzeugt den Code für Signale, Slots und <code>qobject_cast</code>.</td><td><code>Event</code>, <code>FloorPlanScene</code>, alle Fenster</td></tr>
@@ -145,8 +177,14 @@ qt_add_resources(tableio_core floorplans
   <tr><td><b>rcc</b> (Resource-Compiler)</td><td>Bettet Dateien in die exe ein; erreichbar unter <code>:/…</code>.</td><td><code>:/floorplans/default-floorplan.json</code></td></tr>
 </table>
 <div class="note"><b>Wichtig für CLion:</b> Das Projekt muss über ein Preset (z.&nbsp;B. „Lokal: Windows Debug“) konfiguriert
-werden, sonst fehlt die vcpkg-Toolchain. Die <code>CMakeLists.txt</code> bricht dann bewusst mit einer
+werden, sonst fehlt die vcpkg-Toolchain. <code>TableIODependencies</code> bricht dann bewusst mit einer
 verständlichen Meldung ab, statt mit „Qt6Config.cmake not found“.</div>
+
+<h3>GitHub Action</h3>
+<p><code>.github/workflows/build.yml</code> läuft bei jedem Push auf zwei Rechnern von GitHub: Windows (Visual Studio, Qt über
+vcpkg) und einem Mac mit Apple-Silicon-Prozessor (Qt über Homebrew). Beide bauen, testen und packen; das ZIP und
+das DMG stehen danach als Artefakte zum Herunterladen bereit, bei einem Tag wie <code>v1.0.0</code> auch als Release.
+vcpkgs fertige Pakete werden zwischen den Läufen aufgehoben, damit Qt nur beim ersten Mal gebaut wird.</p>
 
 <!-- ======================================================================= -->
 <h2>3. Die drei Schichten</h2>
@@ -609,7 +647,11 @@ gestellt. Er feuert in der Ereignisschleife des Dialogs, findet ihn über
 <code>QApplication::activeModalWidget()</code> und klickt einen Knopf:</p>
 <pre>support::clickMessageBoxButton(QStringLiteral("Entfernen"));   // Timer stellen
 child&lt;QAction&gt;(f.window, "actionRemoveTable")-&gt;trigger();       // öffnet die Rückfrage</pre>
-<p>Ausführen: <code>tableio_tests</code> (alle) oder <code>tableio_tests editor</code> (nur Tests mit „editor“ im Namen).</p>
+<p>Ausführen: <code>ctest --preset windows-mingw-debug</code>, oder direkt <code>tableio_tests</code> (alle) bzw.
+<code>tableio_tests editor</code> (nur Tests mit „editor“ im Namen).</p>
+<p>Die Testeingabe – eine erfundene Protel-Liste – erzeugt der Build selbst: <code>tests/CMakeLists.txt</code> lässt
+<code>make_sample_pdf</code> vor den Tests laufen (<code>add_custom_command</code> mit <code>OUTPUT</code>). So braucht das
+Repository keine Binärdateien, und die Liste passt immer zum Generator.</p>
 
 <!-- ======================================================================= -->
 <h2>14. Checkliste und Ideen zum Weiterlernen</h2>
