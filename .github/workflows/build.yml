@@ -28,14 +28,30 @@ env:
 jobs:
   windows:
     name: Windows (x64)
-    runs-on: windows-2025
+    # Visual Studio 2022, as on the development PC. The windows-2025 image ships
+    # Visual Studio 2026, with which Poppler 26.04 does not build yet.
+    runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
+      # What the "x64 Native Tools Command Prompt" sets up (compiler, Windows SDK),
+      # handed on to the following steps
       - name: Set up Visual Studio
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" `
+                  -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+                  -property installationPath
+          $before = @{}
+          cmd /c set | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { $before[$Matches[1]] = $Matches[2] } }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+              if ($_ -match '^([^=]+)=(.*)$' -and $before[$Matches[1]] -ne $Matches[2]) {
+                  "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV
+              }
+          }
+
+      - name: Install Ninja
+        run: python -m pip install --quiet ninja
 
       - name: Set up vcpkg
         shell: pwsh
@@ -53,17 +69,17 @@ jobs:
       # run builds Qt from source, which takes about half an hour.
       - name: Restore vcpkg packages
         id: vcpkg-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/vcpkg-cache
-          key: vcpkg-windows-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+          key: vcpkg-windows-2022-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
 
       - name: Configure
         run: cmake --preset windows-msvc-release
 
       - name: Save vcpkg packages
         if: steps.vcpkg-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/vcpkg-cache
           key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
@@ -77,18 +93,27 @@ jobs:
       - name: Package
         run: cpack --preset windows-msvc-release
 
+      # The ZIP itself, not wrapped in another ZIP by GitHub
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: TableIO-Windows-x64
-          path: build/windows-msvc-release/package/*.zip
+          path: build/windows-msvc-release/package/TableIO-*.zip
+          archive: false
           if-no-files-found: error
+
+      - name: Upload vcpkg logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vcpkg-logs-windows
+          path: ${{ runner.temp }}/vcpkg/buildtrees/**/*.log
+          if-no-files-found: ignore
 
   macos:
     name: macOS (Apple Silicon)
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Qt, Poppler and Ninja
         run: brew install qt poppler pkgconf ninja
@@ -112,11 +137,12 @@ jobs:
           done
           exit 1
 
+      # The DMG itself, not wrapped in a ZIP by GitHub
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: TableIO-macOS-arm64
-          path: build/macos-release/package/*.dmg
+          path: build/macos-release/package/TableIO-*.dmg
+          archive: false
           if-no-files-found: error
 
   release:
@@ -127,12 +153,13 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
+          pattern: TableIO-*
           path: dist
           merge-multiple: true
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: dist/*
           generate_release_notes: true
