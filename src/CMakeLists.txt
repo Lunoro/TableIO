@@ -49,6 +49,7 @@ target_sources(tableio_ui PRIVATE
     ui/ImportDialog.h           ui/ImportDialog.cpp           ui/importdialog.ui
     ui/EventDialog.h            ui/EventDialog.cpp            ui/eventdialog.ui
     ui/GuestTableModel.h        ui/GuestTableModel.cpp
+    ui/SelectedRowDelegate.h    ui/SelectedRowDelegate.cpp
     ui/BadgeIcon.h              ui/BadgeIcon.cpp
     ui/BadgeMenu.h              ui/BadgeMenu.cpp
     ui/BadgeButton.h            ui/BadgeButton.cpp

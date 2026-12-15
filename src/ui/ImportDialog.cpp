@@ -1,6 +1,7 @@
 #include "ImportDialog.h"
 
 #include "ImportPreviewModel.h"
+#include "SelectedRowDelegate.h"
 #include "io/InhouseListParser.h"
 #include "ui_importdialog.h"
 
@@ -18,6 +19,7 @@ ImportDialog::ImportDialog(QWidget *parent)
     m_ui->previewTableView->setModel(m_model);
     m_ui->previewTableView->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_ui->previewTableView->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_ui->previewTableView->setItemDelegate(new SelectedRowDelegate(m_ui->previewTableView));
     m_ui->previewTableView->verticalHeader()->hide();
     m_ui->previewTableView->horizontalHeader()->setStretchLastSection(true);
 

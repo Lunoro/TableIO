@@ -33,6 +33,11 @@ void fillWithDemoData(Event &event) {
         {122, {{BadgeSymbol::Wheelchair, BadgeColour::Blue}}},
         {125, {{BadgeSymbol::Heart, BadgeColour::Red}}},
         {212, {{BadgeSymbol::Attention, BadgeColour::Orange}}},
+        {225, {{BadgeSymbol::Cake, BadgeColour::Purple}}},
+        {312, {{BadgeSymbol::Star, BadgeColour::Yellow}}},
+        {321, {{BadgeSymbol::Leaf, BadgeColour::Green}}},
+        {325, {{BadgeSymbol::Star, BadgeColour::Yellow}, {BadgeSymbol::Wheelchair, BadgeColour::Blue}}},
+        {413, {{BadgeSymbol::Heart, BadgeColour::Red}}},
         {421, {{BadgeSymbol::Star, BadgeColour::Yellow}, {BadgeSymbol::Paw, BadgeColour::Grey}}},
     };
     int index = 0;
@@ -90,6 +95,7 @@ TEST(screenshots_of_all_windows) {
     window.event()->setName(QStringLiteral("Silvester 2026"));
     fillWithDemoData(*window.event());
     QApplication::processEvents();
+    window.grab(); // lays out the window, only then can the list scroll to the selected guest
 
     window.selectGuest(window.event()->guestByRoom(421)->id());
     support::child<QPushButton>(window, "assignSeatsButton")->click();   // picking chairs for room 421

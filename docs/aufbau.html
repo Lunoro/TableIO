@@ -76,7 +76,7 @@ zeigt Gästen auf einem Fernseher, welche Plätze noch frei sind – ohne Namen.
 
 <table>
   <tr><th>Funktion</th><th>Wo im Code</th></tr>
-  <tr><td>Gästeliste mit Suche, Filtern und Sortierung</td><td><code>GuestTableModel</code>, <code>GuestFilterProxyModel</code></td></tr>
+  <tr><td>Gästeliste mit Suche, Filtern und Sortierung</td><td><code>GuestTableModel</code>, <code>GuestFilterProxyModel</code>, <code>SelectedRowDelegate</code></td></tr>
   <tr><td>Symbole an Gäste heften, z.&nbsp;B. ein gelber Stern für VIPs</td><td><code>Badge</code>, <code>BadgeMenu</code>, <code>BadgeButton</code>, <code>BadgeIcon</code></td></tr>
   <tr><td>Tischplan anklicken, Plätze vergeben, Platzhalter</td><td><code>FloorPlanScene</code>, <code>MainWindow</code>, <code>Event</code></td></tr>
   <tr><td>Stühle für einen ausgewählten Gast per Klick vergeben</td><td><code>MainWindow::assignPendingSeat</code></td></tr>
@@ -196,7 +196,7 @@ vcpkgs fertige Pakete werden zwischen den Läufen aufgehoben, damit Qt nur beim 
     <text x="20" y="28" font-weight="bold">ui</text>
     <text x="20" y="46">MainWindow · ViewerWindow · FloorPlanScene · FloorPlanItems · FloorPlanView · FloorPlanPalette</text>
     <text x="20" y="62">GuestTableModel · GuestFilterProxyModel · ImportPreviewModel · Guest-/Seat-/Import-/Event-/TableDialog</text>
-    <text x="20" y="78">BadgeMenu · BadgeButton · BadgeIcon</text>
+    <text x="20" y="78">BadgeMenu · BadgeButton · BadgeIcon · SelectedRowDelegate</text>
     <g transform="translate(0 16)">
     <rect x="10" y="90" width="660" height="46" rx="8" fill="#dae3f3" stroke="#2e75b6"/>
     <text x="20" y="108" font-weight="bold">io</text>
@@ -414,6 +414,28 @@ für jede sichtbare Zelle: „Was steht in Zeile r, Spalte c, Rolle x?“</p>
 und dass Gäste ohne Gruppe oder Anzeigename beim Sortieren am Ende landen. In der Spalte „Symbole“ kommt das Bild
 über die <code>DecorationRole</code> und der Text dazu („Stern (gelb)“) über die <code>ToolTipRole</code>.</p>
 
+<h3>Der Delegate: wer die Zellen malt</h3>
+<p>Das Model liefert nur Werte. Gemalt wird jede Zelle von einem <b>Delegate</b>. Der eingebaute
+<code>QStyledItemDelegate</code> überlässt das Aussehen dem Stil des Betriebssystems. Der Windows-11-Stil von Qt malt
+aber um jede markierte Zelle ein eigenes dunkles Kästchen und lässt die Schrift darin schwarz.
+<code>SelectedRowDelegate</code> macht daraus einen durchgehenden Balken mit weißer Schrift:</p>
+<pre>// gekürzt
+void SelectedRowDelegate::initStyleOption(QStyleOptionViewItem *option,
+                                          const QModelIndex &amp;index) const {
+    QStyledItemDelegate::initStyleOption(option, index);       // Text, Bild und Farben aus dem Model
+    if (isInBar(*option, index)) {
+        option-&gt;backgroundBrush = option-&gt;palette.color(QPalette::Active, QPalette::Highlight);
+        option-&gt;palette.setColor(QPalette::Text, ...HighlightedText...);
+    }
+    // Alles ist schon markiert, der Stil soll keine eigenen Kästchen dazumalen.
+    option-&gt;state &amp;= ~(QStyle::State_Selected | QStyle::State_MouseOver);
+}
+
+// MainWindow::setupGuestList
+view-&gt;setItemDelegate(new SelectedRowDelegate(view));</pre>
+<p>Die Farben kommen aus der <code>QPalette</code>, also aus den Einstellungen des Betriebssystems. Auch die
+Import-Vorschau und die Gästeliste im Platz-Dialog benutzen diesen Delegate.</p>
+
 <h3>Das Model über Änderungen informieren</h3>
 <table>
   <tr><th>Situation</th><th>Aufruf</th></tr>
@@ -425,7 +447,7 @@ und dass Gäste ohne Gruppe oder Anzeigename beim Sortieren am Ende landen. In d
 
 <h3>Rechtsklick-Menü mit eigenen Widgets: die Symbole</h3>
 <figure>
-  <img src="screenshots/badge-menu.png" alt="Menü mit den Symbolen">
+  <img src="screenshots/badge-menu.png" alt="Menü mit den Symbolen" style="height: 55mm">
   <figcaption>Rechtsklick auf einen Gast: pro Zeile ein Symbol, pro Spalte eine Farbe.
   Das angeheftete Symbol ist umrahmt, ein zweiter Klick nimmt es wieder ab.</figcaption>
 </figure>
@@ -446,7 +468,7 @@ addAction(action);</pre>
 <h3>Editierbare Tabelle: die Import-Vorschau</h3>
 <p><code>ImportPreviewModel</code> zeigt, wie man Zellen bearbeitbar macht: <code>flags()</code> liefert
 <code>Qt::ItemIsEditable</code> bzw. <code>Qt::ItemIsUserCheckable</code>, und <code>setData()</code> nimmt die
-Änderung entgegen. Fehlerhafte Zeilen bekommen über <code>Qt::BackgroundRole</code> einen roten Hintergrund.</p>
+Änderung entgegen. Fehlerhafte Zeilen bekommen über <code>Qt::BackgroundRole</code> einen roten Hintergrund; markiert man so eine Zeile, wird der Balken dunkelrot statt blau.</p>
 
 <!-- ======================================================================= -->
 <h2>8. Graphics View: der Tischplan und sein Editor</h2>
@@ -690,6 +712,7 @@ Mit Symbolen lehnt es sie ab. Sonst gingen die Symbole dort beim nächsten autom
   <tr><td>test_floorplan_scene</td><td>Szene: Items, Klicks, Farben, Neuaufbau, Ziehen</td></tr>
   <tr><td>test_ui_models, test_ui_dialogs</td><td>Gästeliste, Filter, Sortierung, alle Dialoge</td></tr>
   <tr><td>test_badges</td><td>Symbole: Zeichnung, Menü, Tabelle, Rechtsklick – und dass die TV-Ansicht frei davon bleibt</td></tr>
+  <tr><td>test_selected_row</td><td>markierte Zeile: durchgehender Balken mit heller Schrift, in jedem Stil und jeder Skalierung</td></tr>
   <tr><td>test_ui_mainwindow, test_ui_editor, test_ui_palette</td><td>Hauptfenster, Platzwahl, Editor, Drag &amp; Drop, Speichern</td></tr>
 </table>
 <h3>Wie testet man einen modalen Dialog?</h3>
@@ -741,7 +764,7 @@ Bedingung, <code>MainWindow::applyFilters</code> reicht die Auswahl weiter.</div
 <table>
   <tr><th>Thema</th><th>Stichwort in der Qt-Doku</th></tr>
   <tr><td>Signale &amp; Slots</td><td>„Signals &amp; Slots“, „QObject“</td></tr>
-  <tr><td>Model/View</td><td>„Model/View Programming“, „QAbstractTableModel“, „QSortFilterProxyModel“</td></tr>
+  <tr><td>Model/View</td><td>„Model/View Programming“, „QAbstractTableModel“, „QSortFilterProxyModel“, „QStyledItemDelegate“</td></tr>
   <tr><td>Grafik</td><td>„Graphics View Framework“, „QGraphicsItem“</td></tr>
   <tr><td>Drag &amp; Drop</td><td>„Drag and Drop“, „QMimeData“</td></tr>
   <tr><td>CMake</td><td>„Building with CMake“, „qt_add_executable“, „qt_add_resources“</td></tr>
