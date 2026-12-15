@@ -10,7 +10,7 @@
   h1 { font-size: 26pt; margin: 0 0 4mm; color: var(--accent); }
   h2 { font-size: 16pt; color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 1mm;
        margin-top: 0; page-break-before: always; }
-  h3 { font-size: 12.5pt; margin: 6mm 0 2mm; }
+  h3 { font-size: 12.5pt; margin: 6mm 0 2mm; break-after: avoid; }
   h4 { font-size: 11pt; margin: 4mm 0 1mm; color: #333; }
   p { margin: 1.5mm 0 2.5mm; }
   code { font-family: Consolas, "Courier New", monospace; font-size: 9.2pt; background: var(--code); padding: 0 2px; border-radius: 2px; }
@@ -77,6 +77,7 @@ zeigt Gästen auf einem Fernseher, welche Plätze noch frei sind – ohne Namen.
 <table>
   <tr><th>Funktion</th><th>Wo im Code</th></tr>
   <tr><td>Gästeliste mit Suche, Filtern und Sortierung</td><td><code>GuestTableModel</code>, <code>GuestFilterProxyModel</code></td></tr>
+  <tr><td>Symbole an Gäste heften, z.&nbsp;B. ein gelber Stern für VIPs</td><td><code>Badge</code>, <code>BadgeMenu</code>, <code>BadgeButton</code>, <code>BadgeIcon</code></td></tr>
   <tr><td>Tischplan anklicken, Plätze vergeben, Platzhalter</td><td><code>FloorPlanScene</code>, <code>MainWindow</code>, <code>Event</code></td></tr>
   <tr><td>Stühle für einen ausgewählten Gast per Klick vergeben</td><td><code>MainWindow::assignPendingSeat</code></td></tr>
   <tr><td>Nachbarplätze vorschlagen</td><td><code>Event::suggestSeats</code>, <code>SeatDialog</code></td></tr>
@@ -188,22 +189,25 @@ vcpkgs fertige Pakete werden zwischen den Läufen aufgehoben, damit Qt nur beim 
 
 <!-- ======================================================================= -->
 <h2>3. Die drei Schichten</h2>
-<svg width="680" height="235" viewBox="0 0 680 235">
+<svg width="680" height="251" viewBox="0 0 680 251">
   <defs><marker id="b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
   <g font-size="11.5">
-    <rect x="10" y="10" width="660" height="62" rx="8" fill="#fff2cc" stroke="#bf9000"/>
+    <rect x="10" y="10" width="660" height="78" rx="8" fill="#fff2cc" stroke="#bf9000"/>
     <text x="20" y="28" font-weight="bold">ui</text>
     <text x="20" y="46">MainWindow · ViewerWindow · FloorPlanScene · FloorPlanItems · FloorPlanView · FloorPlanPalette</text>
     <text x="20" y="62">GuestTableModel · GuestFilterProxyModel · ImportPreviewModel · Guest-/Seat-/Import-/Event-/TableDialog</text>
+    <text x="20" y="78">BadgeMenu · BadgeButton · BadgeIcon</text>
+    <g transform="translate(0 16)">
     <rect x="10" y="90" width="660" height="46" rx="8" fill="#dae3f3" stroke="#2e75b6"/>
     <text x="20" y="108" font-weight="bold">io</text>
     <text x="20" y="126">EventStorage · FloorPlanStorage · PdfTextExtractor · InhouseListParser · ServiceList · ServiceListPdf</text>
     <rect x="10" y="154" width="660" height="46" rx="8" fill="#e2efda" stroke="#387d22"/>
     <text x="20" y="172" font-weight="bold">model</text>
-    <text x="20" y="190">SeatId · Guest · FloorPlan (Table, Seat, Area) · ElementTemplate · Event</text>
+    <text x="20" y="190">SeatId · Badge · Guest · FloorPlan (Table, Seat, Area) · ElementTemplate · Event</text>
     <line x1="600" y1="72" x2="600" y2="88" stroke="#555" marker-end="url(#b)"/>
     <line x1="600" y1="136" x2="600" y2="152" stroke="#555" marker-end="url(#b)"/>
     <text x="10" y="222" font-size="10.5" fill="#555">Pfeile = „darf benutzen“. Die Richtung ist nie umgekehrt: model kennt weder io noch ui.</text>
+    </g>
   </g>
 </svg>
 <h3>Warum diese Trennung?</h3>
@@ -229,8 +233,9 @@ Stände zeigen – es gibt nur einen Stand.</div>
     <text x="340" y="60" text-anchor="middle">occupancy: SeatId → SeatOccupancy</text>
     <rect x="20" y="120" width="180" height="70" rx="6" fill="#fff" stroke="#387d22"/>
     <text x="110" y="138" text-anchor="middle" font-weight="bold">Guest</text>
-    <text x="110" y="155" text-anchor="middle">Zimmer, Name, Personen</text>
-    <text x="110" y="170" text-anchor="middle">Bundesland, Anzeigename, Gruppe</text>
+    <text x="110" y="153" text-anchor="middle">Zimmer, Name, Personen</text>
+    <text x="110" y="168" text-anchor="middle">Bundesland, Anzeigename</text>
+    <text x="110" y="183" text-anchor="middle">Gruppe, Symbole</text>
     <rect x="250" y="120" width="180" height="56" rx="6" fill="#fff" stroke="#387d22"/>
     <text x="340" y="138" text-anchor="middle" font-weight="bold">FloorPlan</text>
     <text x="340" y="155" text-anchor="middle">size, areas, tables</text>
@@ -258,6 +263,7 @@ Stände zeigen – es gibt nur einen Stand.</div>
   <tr><th>Klasse</th><th>Aufgabe</th><th>Gut zu wissen</th></tr>
   <tr><td><code>SeatId</code></td><td>Adresse eines Platzes: <code>{table, seat}</code>, z.&nbsp;B. 203/4</td><td>Hat <code>operator&lt;=&gt;</code> (sortierbar) und <code>qHash</code> (als Schlüssel in <code>QHash</code>).</td></tr>
   <tr><td><code>Guest</code></td><td>Eine Zimmerbuchung mit N Personen</td><td>Personen werden nicht einzeln gespeichert – wichtig ist nur die Anzahl.</td></tr>
+  <tr><td><code>Badge</code></td><td>Symbole, die man an einen Gast heftet (Stern, Herz … in sieben Farben)</td><td><code>Badges</code> ist eine <code>QMap</code> von Symbol auf Farbe. Damit gibt es jedes Symbol höchstens einmal, und die Reihenfolge ist immer gleich.</td></tr>
   <tr><td><code>Table</code>, <code>Seat</code></td><td>Tisch mit Stühlen; Stuhlnummern sind pro Tisch eindeutig</td><td><code>Table::withSeats</code> verteilt Stühle im Uhrzeigersinn um einen neuen Tisch.</td></tr>
   <tr><td><code>Area</code></td><td>Hintergrund: Raum, Buffet, Tanzfläche, Beschriftung …</td><td>Wird über den Index in <code>FloorPlan::areas()</code> angesprochen.</td></tr>
   <tr><td><code>FloorPlan</code></td><td>Das Layout – kennt keine Gäste</td><td>Reiner Wert (kopierbar, vergleichbar mit <code>==</code>).</td></tr>
@@ -347,7 +353,7 @@ class MainWindow : public QMainWindow {
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent), m_ui(std::make_unique&lt;Ui::MainWindow&gt;()) {
     m_ui-&gt;setupUi(this);                       // legt alle Widgets aus der .ui an
-    m_ui-&gt;mainSplitter-&gt;setSizes({560, 900, 300});
+    m_ui-&gt;mainSplitter-&gt;setSizes({640, 900, 300});
 }</pre>
 <p>Der Destruktor <code>~MainWindow() </code> steht in der .cpp – dort ist <code>Ui::MainWindow</code> vollständig
 bekannt, was <code>unique_ptr</code> zum Löschen braucht.</p>
@@ -362,6 +368,8 @@ bekannt, was <code>unique_ptr</code> zum Löschen braucht.</p>
   &lt;extends&gt;QGraphicsView&lt;/extends&gt;
   &lt;header&gt;ui/FloorPlanView.h&lt;/header&gt;
 &lt;/customwidget&gt;</pre>
+<p>Genauso steckt der <code>BadgeButton</code> (ein <code>QPushButton</code>) in <code>mainwindow.ui</code> und
+<code>guestdialog.ui</code>. Man schreibt ihn einmal und setzt ihn zweimal ein.</p>
 
 <h3>Die Fenster und ihre .ui-Dateien</h3>
 <table>
@@ -398,10 +406,13 @@ für jede sichtbare Zelle: „Was steht in Zeile r, Spalte c, Rolle x?“</p>
     if (role == SortRole)        { ... return guest.roomNumber(); }     // wonach sortiert wird
     if (role == Qt::ForegroundRole &amp;&amp; index.column() == StatusColumn)
         return QColor(0x38, 0x7d, 0x22);                                 // grün = platziert
+    if (role == Qt::DecorationRole &amp;&amp; index.column() == BadgesColumn)
+        ... return icon;                                                 // ein Bild statt Text
     ...
 }</pre>
 <p>Die eigene <code>SortRole</code> sorgt dafür, dass Zimmer 22 vor Zimmer 101 kommt (als Zahl, nicht als Text)
-und dass Gäste ohne Gruppe oder Anzeigename beim Sortieren am Ende landen.</p>
+und dass Gäste ohne Gruppe oder Anzeigename beim Sortieren am Ende landen. In der Spalte „Symbole“ kommt das Bild
+über die <code>DecorationRole</code> und der Text dazu („Stern (gelb)“) über die <code>ToolTipRole</code>.</p>
 
 <h3>Das Model über Änderungen informieren</h3>
 <table>
@@ -411,6 +422,26 @@ und dass Gäste ohne Gruppe oder Anzeigename beim Sortieren am Ende landen.</p>
   <tr><td>Zeile eingefügt / entfernt (ImportPreviewModel)</td><td><code>beginInsertRows</code>/<code>endInsertRows</code>, <code>beginRemoveRows</code>/<code>endRemoveRows</code></td></tr>
   <tr><td>Filter im Proxy geändert</td><td><code>beginFilterChange()</code> / <code>endFilterChange()</code></td></tr>
 </table>
+
+<h3>Rechtsklick-Menü mit eigenen Widgets: die Symbole</h3>
+<figure>
+  <img src="screenshots/badge-menu.png" alt="Menü mit den Symbolen">
+  <figcaption>Rechtsklick auf einen Gast: pro Zeile ein Symbol, pro Spalte eine Farbe.
+  Das angeheftete Symbol ist umrahmt, ein zweiter Klick nimmt es wieder ab.</figcaption>
+</figure>
+<p>Eine View meldet den Rechtsklick als Signal, sobald man sie darum bittet. Ein <code>QMenu</code> nimmt normalerweise
+nur Einträge mit Text auf. <code>QWidgetAction</code> verpackt ein beliebiges Widget als Menüeintrag, hier ein Raster
+aus 70 Knöpfen:</p>
+<pre>// MainWindow::setupGuestList und setupConnections
+view-&gt;setContextMenuPolicy(Qt::CustomContextMenu);
+connect(view, &amp;QTableView::customContextMenuRequested, this, &amp;MainWindow::showGuestContextMenu);
+
+// BadgeMenu::BadgeMenu
+auto *action = new QWidgetAction(this);
+action-&gt;setDefaultWidget(sheet);          // das Raster mit den Symbolen
+addAction(action);</pre>
+<p>Die Symbole sind keine Bilddateien: <code>BadgeIcon</code> zeichnet sie mit <code>QPainter</code> aus
+<code>QPainterPath</code>s. So genügt eine Zeichnung für alle Farben, und sie bleibt auf jedem Bildschirm scharf.</p>
 
 <h3>Editierbare Tabelle: die Import-Vorschau</h3>
 <p><code>ImportPreviewModel</code> zeigt, wie man Zellen bearbeitbar macht: <code>flags()</code> liefert
@@ -569,6 +600,17 @@ viele schnelle Klicks führen zu einem einzigen Speichervorgang.</p>
   <li>Ist niemand mehr offen, beendet <code>cancelPendingAssignment</code> den Modus.</li>
 </ol>
 
+<h3>Ein Symbol an einen Gast heften</h3>
+<ol>
+  <li>Rechtsklick auf eine Zeile → <code>MainWindow::showGuestContextMenu</code> wählt den Gast unter der Maus aus und
+      öffnet das <code>BadgeMenu</code>.</li>
+  <li>Klick auf ein Symbol → <code>BadgeMenu::toggle</code> heftet es an, färbt es um oder nimmt es ab, schließt das Menü
+      und sendet <code>badgesChanged</code>.</li>
+  <li><code>MainWindow::pinBadges</code> übergibt den geänderten Gast an <code>Event::updateGuest</code>.</li>
+  <li><code>guestsChanged</code> → die Tabelle wird neu aufgebaut. Das Hauptfenster hat sich den Gast gemerkt und wählt
+      ihn danach wieder aus (<code>modelAboutToBeReset</code> / <code>modelReset</code>).</li>
+</ol>
+
 <h3>Serviceliste als PDF exportieren</h3>
 <ol>
   <li>„Serviceliste exportieren (PDF) …“ → <code>MainWindow::onExportServiceList</code> fragt nach dem Dateinamen.</li>
@@ -599,10 +641,10 @@ writer.newPage();                    // nächste Seite</pre>
 
 <!-- ======================================================================= -->
 <h2>12. Dateiformate</h2>
-<h3>Veranstaltung (*.tableio), Version 2 – gekürzt</h3>
+<h3>Veranstaltung (*.tableio), Version 3 – gekürzt</h3>
 <pre>{
   "format": "tableio-event",
-  "version": 2,
+  "version": 3,
   "name": "Silvester 2026",
   "date": "2026-12-31",
   "floorPlan": {
@@ -612,12 +654,20 @@ writer.newPage();                    // nächste Seite</pre>
                   "seats": [ { "number": 1, "x": 282, "y": 546 }, ... ] } ]
   },
   "guests": [ { "id": 1, "room": 125, "lastName": "Mertens", "firstName": "Greta", "persons": 2,
-                "state": "Sachsen", "group": "Chor" } ],
+                "state": "Sachsen", "group": "Chor", "badges": { "star": "yellow" } } ],
   "seats":  [ { "table": 203, "seat": 1, "guest": 1 },
               { "table": 704, "seat": 7, "placeholder": "Band" } ]
 }</pre>
-<p>Der Tischplan steckt in der Veranstaltung – auch ein im Editor komplett neu gezeichneter Plan. Dateien der Version 1
-(ohne <code>floorPlan</code>) werden auf den Standardplan gelegt.</p>
+<p>Der Tischplan steckt in der Veranstaltung – auch ein im Editor komplett neu gezeichneter Plan.</p>
+<table>
+  <tr><th>Version</th><th>Neu darin</th><th>Beim Öffnen heute</th></tr>
+  <tr><td>1</td><td>Stammdaten, Gäste, Plätze</td><td>wird auf den Standardplan gelegt</td></tr>
+  <tr><td>2</td><td>eigener Tischplan (<code>floorPlan</code>)</td><td>wie gespeichert, noch ohne Symbole</td></tr>
+  <tr><td>3</td><td>Symbole an Gästen (<code>badges</code>)</td><td>wie gespeichert</td></tr>
+</table>
+<p>Geschrieben wird immer die niedrigste Version, die ausreicht (<code>requiredVersion</code> in
+<code>EventStorage.cpp</code>). Ohne Symbole bleibt es bei Version 2, und auch ein älteres TableIO kann die Datei öffnen.
+Mit Symbolen lehnt es sie ab. Sonst gingen die Symbole dort beim nächsten automatischen Speichern verloren.</p>
 <h3>Tischplan-Vorlage (*.tableplan)</h3>
 <p>Genau der Inhalt von <code>"floorPlan"</code> oben, als eigene Datei. Der eingebaute Standardplan
 <code>resources/default-floorplan.json</code> hat dasselbe Format und wird von
@@ -639,6 +689,7 @@ writer.newPage();                    // nächste Seite</pre>
   <tr><td>test_storage, test_inhouse_parser, test_service_list</td><td>JSON, PDF-Import, Serviceliste (das erzeugte PDF wird mit dem eigenen Importer zurückgelesen)</td></tr>
   <tr><td>test_floorplan_scene</td><td>Szene: Items, Klicks, Farben, Neuaufbau, Ziehen</td></tr>
   <tr><td>test_ui_models, test_ui_dialogs</td><td>Gästeliste, Filter, Sortierung, alle Dialoge</td></tr>
+  <tr><td>test_badges</td><td>Symbole: Zeichnung, Menü, Tabelle, Rechtsklick – und dass die TV-Ansicht frei davon bleibt</td></tr>
   <tr><td>test_ui_mainwindow, test_ui_editor, test_ui_palette</td><td>Hauptfenster, Platzwahl, Editor, Drag &amp; Drop, Speichern</td></tr>
 </table>
 <h3>Wie testet man einen modalen Dialog?</h3>
@@ -647,6 +698,8 @@ gestellt. Er feuert in der Ereignisschleife des Dialogs, findet ihn über
 <code>QApplication::activeModalWidget()</code> und klickt einen Knopf:</p>
 <pre>support::clickMessageBoxButton(QStringLiteral("Entfernen"));   // Timer stellen
 child&lt;QAction&gt;(f.window, "actionRemoveTable")-&gt;trigger();       // öffnet die Rückfrage</pre>
+<p>Für Menüs funktioniert derselbe Trick mit <code>QApplication::activePopupWidget()</code>, siehe
+<code>rightClick</code> in <code>test_badges.cpp</code>.</p>
 <p>Ausführen: <code>ctest --preset windows-mingw-debug</code>, oder direkt <code>tableio_tests</code> (alle) bzw.
 <code>tableio_tests editor</code> (nur Tests mit „editor“ im Namen).</p>
 <p>Die Testeingabe – eine erfundene Protel-Liste – erzeugt der Build selbst: <code>tests/CMakeLists.txt</code> lässt
@@ -659,7 +712,7 @@ Repository keine Binärdateien, und die Liste passt immer zum Generator.</p>
 <table>
   <tr><th>Prüfen</th><th>Wo</th></tr>
   <tr><td>Stimmen die Regeln (z.&nbsp;B. Platzhalter überschreiben keinen Gast)?</td><td><code>Event.cpp</code> + <code>test_event*.cpp</code></td></tr>
-  <tr><td>Erscheinen in der TV-Ansicht nirgends Namen oder Notizen?</td><td><code>FloorPlanScene::refreshSeat</code></td></tr>
+  <tr><td>Erscheinen in der TV-Ansicht nirgends Namen, Notizen oder Symbole?</td><td><code>FloorPlanScene::refreshSeat</code></td></tr>
   <tr><td>Werden echte Gästedaten nie eingecheckt?</td><td><code>.gitignore</code> (*.pdf, *.tableio)</td></tr>
   <tr><td>Liest der Import deine echte Liste vollständig?</td><td><code>TABLEIO_REAL_PDF=… tableio_tests pdf_import_optional</code></td></tr>
 </table>
@@ -680,6 +733,9 @@ oder in <code>QSettings</code> ablegen.</div>
 <code>TableItem</code>s finden, die in seinem Rechteck liegen (<code>scene()-&gt;items(rect)</code>), und mitbewegen.</div>
 <div class="learn"><b>6. Drucken.</b> Den Tischplan mit <code>QPrinter</code> und <code>QGraphicsScene::render</code> als
 Aushang drucken – mit Namen für die Rezeption oder ohne für die Gäste.</div>
+<div class="learn"><b>7. Nach Symbol filtern.</b> Eine vierte Auswahlliste über der Gästeliste, die nur Gäste mit einem
+bestimmten Symbol zeigt. Vorbild ist der Filter nach Bundesland: <code>GuestFilterProxyModel</code> bekommt eine weitere
+Bedingung, <code>MainWindow::applyFilters</code> reicht die Auswahl weiter.</div>
 
 <h3>Wo du in der Qt-Dokumentation weiterliest</h3>
 <table>

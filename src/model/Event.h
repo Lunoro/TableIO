@@ -70,8 +70,8 @@ public:
 
     /**
      * Takes over an imported list. Rooms that already exist are updated
-     * (name and person count - state, display name, group and seats stay) when
-     * @p updateExisting is set, otherwise skipped.
+     * (name and person count - state, display name, group, symbols and seats
+     * stay) when @p updateExisting is set, otherwise skipped.
      */
     MergeSummary mergeGuests(const QList<Guest> &imported, bool updateExisting);
 

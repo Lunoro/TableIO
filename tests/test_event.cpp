@@ -165,6 +165,7 @@ TEST(event_merge_adds_updates_and_skips) {
     Guest existing = *event->guest(1);
     existing.setState("Bayern");
     existing.setDisplayName("Familie Albrecht");
+    existing.setBadges({{BadgeSymbol::Star, BadgeColour::Yellow}});
     event->updateGuest(existing);
     event->assignSeat({1, 1}, 1);
 
@@ -182,6 +183,7 @@ TEST(event_merge_adds_updates_and_skips) {
     CHECK_EQ(updated->lastName(), QStringLiteral("Albrecht-Neu"));
     CHECK_EQ(updated->state(), QStringLiteral("Bayern"));                  // own details stay
     CHECK_EQ(updated->displayName(), QStringLiteral("Familie Albrecht"));
+    CHECK(updated->badges() == existing.badges());
     CHECK_EQ(event->seatsOfGuest(updated->id()), (QList<SeatId>{{1, 1}})); // and so does the seat
     CHECK(event->guestByRoom(103) != nullptr);
 }

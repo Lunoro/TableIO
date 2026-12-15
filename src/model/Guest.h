@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Badge.h"
+
 #include <QString>
 
 /// How many of a booking's persons already have a seat.
@@ -46,6 +48,10 @@ public:
     [[nodiscard]] const QString &group() const { return m_group; }
     void setGroup(const QString &group) { m_group = group.trimmed(); }
 
+    /// Symbols pinned to the guest, e.g. a yellow star for a VIP.
+    [[nodiscard]] const Badges &badges() const { return m_badges; }
+    void setBadges(const Badges &badges) { m_badges = badges; }
+
     /// Room number with three digits as used in the hotel ("022"); "–" without a room.
     [[nodiscard]] QString roomLabel() const;
 
@@ -72,4 +78,5 @@ private:
     QString m_state;
     QString m_displayName;
     QString m_group;
+    Badges m_badges;
 };

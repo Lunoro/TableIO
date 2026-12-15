@@ -13,8 +13,11 @@ class Event;
 /**
  * Saves and loads an event as a JSON file (*.tableio).
  *
- * The file holds master data, guests, the seat assignment and - since format
- * version 2 - the event's own floor plan. Files of version 1 have no floor
+ * The file holds master data, guests, the seat assignment, the event's own
+ * floor plan (since format version 2) and the symbols pinned to guests (since
+ * version 3).
+ *
+ * Files of every older version can be read. Those of version 1 have no floor
  * plan; they are laid onto @p fallbackPlan, and seats that do not exist there
  * end up in the warnings.
  */

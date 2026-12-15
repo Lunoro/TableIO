@@ -1,6 +1,9 @@
 #include "GuestTableModel.h"
 
+#include "BadgeIcon.h"
+
 #include <QColor>
+#include <QIcon>
 
 #include <limits>
 
@@ -9,6 +12,16 @@ namespace {
 /// Sort key for optional texts: empty values go to the end when sorting ascending.
 QString optionalTextKey(const QString &text) {
     return text.isEmpty() ? QStringLiteral("￿") : text.toLower();
+}
+
+/// Groups guests by their symbols, e.g. all yellow stars together.
+QString badgesKey(const Badges &badges) {
+    QString key;
+    for (auto it = badges.cbegin(); it != badges.cend(); ++it) {
+        key += QStringLiteral("%1%2").arg(static_cast<int>(it.key()), 2, 10, QLatin1Char('0'))
+                                     .arg(static_cast<int>(it.value()));
+    }
+    return optionalTextKey(key);
 }
 
 } // namespace
@@ -70,6 +83,19 @@ QVariant GuestTableModel::data(const QModelIndex &index, int role) const {
         return guest.id();
     }
 
+    // The symbols are a picture, so they need other roles than the text columns.
+    if (index.column() == BadgesColumn) {
+        if (role == Qt::DecorationRole && !guest.badges().isEmpty()) {
+            const QPixmap symbols = BadgeIcon::row(guest.badges());
+            QIcon icon(symbols);
+            icon.addPixmap(symbols, QIcon::Selected); // else macOS tints them in the selected row
+            return icon;
+        }
+        if (role == Qt::ToolTipRole || role == Qt::AccessibleTextRole) {
+            return Badge::text(guest.badges());
+        }
+    }
+
     if (role == Qt::DisplayRole || role == Qt::ToolTipRole) {
         switch (index.column()) {
         case RoomColumn:
@@ -109,6 +135,9 @@ QVariant GuestTableModel::data(const QModelIndex &index, int role) const {
             return guest.roomNumber() > 0 ? guest.roomNumber() : std::numeric_limits<int>::max();
         case NameColumn:
             return guest.fullName().toLower();
+        case BadgesColumn:
+            // Guests without a symbol go to the end; with the same symbols the rooms stay in order
+            return badgesKey(guest.badges()) + QStringLiteral("|%1").arg(guest.roomNumber(), 5, 10, QLatin1Char('0'));
         case DisplayNameColumn:
             return optionalTextKey(guest.displayName());
         case GroupColumn:
@@ -154,6 +183,8 @@ QVariant GuestTableModel::headerData(int section, Qt::Orientation orientation, i
         return QStringLiteral("Zimmer");
     case NameColumn:
         return QStringLiteral("Name");
+    case BadgesColumn:
+        return QStringLiteral("Symbole");
     case DisplayNameColumn:
         return QStringLiteral("Anzeigename");
     case GroupColumn:

@@ -16,6 +16,10 @@ Fenster für den Fernseher im Gästebereich zeigt denselben Plan, aber nur
 - **Gästeliste** mit Suche, Filtern (Platzierungsstatus, Bundesland, Tisch) und Sortierung
   nach jeder Spalte – auch nach Anzeigename, Gruppe und Bundesland (das Bundesland trägt das
   Personal von Hand im Gast-Dialog ein; Gäste ohne Angabe stehen beim Sortieren am Ende)
+- **Symbole anheften** wie die Tags auf dem Mac, z. B. einen gelben Stern für VIPs: Rechtsklick auf
+  den Gast, im Detailbereich oder im Gast-Dialog. Zehn Symbole in sieben Farben, auch mehrere pro
+  Gast; nach der Spalte „Symbole“ lässt sich sortieren. Die Symbole sind nur für das Personal – in
+  der TV-Ansicht und auf der Serviceliste erscheinen sie nicht
 - **Tischplan** zum Anklicken; er passt sich der Fenstergröße an
 - **Platzvergabe** in beide Richtungen:
   - Platz anklicken → „Gast zuweisen …“ → Gast wählen (mit Vorschlag für Nachbarplätze)
@@ -36,7 +40,7 @@ Fenster für den Fernseher im Gästebereich zeigt denselben Plan, aber nur
   und Summenzeile sind wie bei der Protel-Liste aufgebaut
 - **TV-Ansicht** (Strg+T, Vollbild mit F11)
 - **Speichern** als `.tableio`-Datei samt eigenem Tischplan, danach automatisches Speichern
-  nach jeder Änderung
+  nach jeder Änderung. Dateien älterer Versionen lassen sich weiterhin öffnen
 
 ## Herunterladen
 
@@ -44,9 +48,9 @@ Bei jedem Push baut GitHub Actions ([`.github/workflows/build.yml`](.github/work
 TableIO für **Windows (x64)** und **macOS (Apple Silicon)**, lässt alle Tests laufen und stellt
 je eine Datei bereit:
 
-- auf der Seite des Laufs unter *Actions* → *Artifacts*: `TableIO-Windows-x64` und `TableIO-macOS-arm64`
-- bei einem Tag wie `v1.0.0` zusätzlich als Release mit genau diesen zwei Dateien:
+- auf der Seite des Laufs unter *Actions* → *Artifacts*:
   `TableIO-1.0.0-Windows-x64.zip` und `TableIO-1.0.0-macOS-arm64.dmg`
+- bei einem Tag wie `v1.0.0` zusätzlich als Release mit genau diesen zwei Dateien
 
 Windows: ZIP entpacken und `TableIO.exe` starten – alles Nötige liegt daneben.
 macOS: DMG öffnen und TableIO in den Programme-Ordner ziehen. Die App ist nicht von Apple
@@ -116,6 +120,7 @@ src/
   main.cpp            Einstiegspunkt
   model/              Fachlogik ohne Oberfläche
     Guest             ein Zimmer mit N Personen
+    Badge             Symbole und Farben, die man an Gäste heften kann
     FloorPlan         Räume, Tische und Stühle mit Position und Nummer (Layout)
     Event             Veranstaltung: Gäste + Tischplan + Belegung + alle Regeln
     ElementTemplate   die Bausteine der Editor-Palette
@@ -130,6 +135,7 @@ src/
     FloorPlanScene    Tischplan als QGraphicsScene (Mitarbeiter- und TV-Modus, Editor)
     FloorPlanItems    Grafikelemente für Räume, Tische und Stühle
     FloorPlanPalette  Palette des Editors (Drag & Drop in die FloorPlanView)
+    BadgeMenu         Auswahl der Symbole; BadgeButton öffnet sie, BadgeIcon zeichnet sie
 resources/            Standard-Tischplan (wird einkompiliert)
 tests/                Tests mit eigenem Mini-Framework (TestFramework.h)
 tools/                Generatoren für Standard-Tischplan und Beispiel-PDF

@@ -4,6 +4,8 @@
 #include "io/EventStorage.h"
 
 #include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QTemporaryDir>
 
 namespace {
@@ -15,6 +17,7 @@ std::unique_ptr<Event> populatedEvent() {
     guest.setState(QStringLiteral("Thüringen"));
     guest.setDisplayName(QStringLiteral("Familie Albrecht"));
     guest.setGroup(QStringLiteral("Reisegruppe Kranz"));
+    guest.setBadges({{BadgeSymbol::Star, BadgeColour::Yellow}, {BadgeSymbol::Wheelchair, BadgeColour::Blue}});
     event->updateGuest(guest);
     event->assignSeat({1, 1}, 1);
     event->assignSeat({1, 2}, 1);
@@ -36,7 +39,7 @@ TEST(storage_roundtrip_preserves_everything) {
     CHECK(warnings.isEmpty());
     CHECK_EQ(loaded->name(), QStringLiteral("Testabend"));
     CHECK_EQ(loaded->date(), QDate(2026, 12, 31));
-    CHECK(loaded->guests() == original->guests());          // including ids, state, display name, group
+    CHECK(loaded->guests() == original->guests());          // including ids, state, display name, group, symbols
     CHECK_EQ(loaded->seatsOfGuest(1), (QList<SeatId>{{1, 1}, {1, 2}}));
     CHECK_EQ(loaded->seatsOfGuest(2), (QList<SeatId>{{2, 1}}));
     CHECK(loaded->occupancy({1, 4}).kind == SeatOccupancy::Kind::Placeholder);
@@ -125,6 +128,76 @@ TEST(storage_reads_version_1_files_onto_the_fallback_plan) {
     CHECK(warnings.first().contains("2/1"));
     CHECK_EQ(loaded->seatsOfGuest(1).size(), 2);  // the rest is kept
     CHECK(loaded->seatsOfGuest(2).isEmpty());
+}
+
+TEST(storage_reads_files_from_before_the_symbols) {
+    // Version 2, as TableIO wrote it before guests could have symbols
+    const QByteArray versionTwo = R"({"format": "tableio-event", "version": 2, "name": "Silvester", "date": "2026-12-31",
+        "floorPlan": {"format": "tableio-floorplan", "version": 1, "width": 100, "height": 100, "areas": [],
+                      "tables": [{"number": 7, "shape": "round", "x": 10, "y": 10, "w": 40, "h": 40,
+                                  "seats": [{"number": 1, "x": 5, "y": 5}, {"number": 2, "x": 50, "y": 5}]}]},
+        "guests": [{"id": 1, "room": 21, "lastName": "Albrecht", "firstName": "Anna", "persons": 2,
+                    "displayName": "Familie Albrecht", "group": "Chor", "state": "Sachsen"},
+                   {"id": 2, "room": 22, "lastName": "Baumann", "firstName": "Bernd", "persons": 1}],
+        "seats": [{"table": 7, "seat": 1, "guest": 1}]})";
+    QString error;
+    QStringList warnings;
+    const auto loaded = EventStorage::fromJson(versionTwo, FloorPlan(), &error, &warnings);
+    CHECK(loaded != nullptr);
+    CHECK(error.isEmpty());
+    CHECK(warnings.isEmpty());
+    if (!loaded) {
+        return;
+    }
+    CHECK_EQ(loaded->guests().size(), 2);
+    CHECK_EQ(loaded->guest(1)->displayName(), QStringLiteral("Familie Albrecht"));
+    CHECK_EQ(loaded->seatsOfGuest(1), (QList<SeatId>{{7, 1}}));
+    CHECK(loaded->guest(1)->badges().isEmpty());
+
+    // Mark a guest afterwards, save and load again: the symbol is there, nothing else changed
+    Guest marked = *loaded->guest(1);
+    marked.setBadges({{BadgeSymbol::Star, BadgeColour::Yellow}});
+    loaded->updateGuest(marked);
+    const auto reloaded = EventStorage::fromJson(EventStorage::toJson(*loaded), FloorPlan());
+    CHECK(reloaded != nullptr);
+    if (reloaded) {
+        CHECK(reloaded->guests() == loaded->guests());
+        CHECK_EQ(Badge::text(reloaded->guest(1)->badges()), QStringLiteral("Stern (gelb)"));
+        CHECK(reloaded->guest(2)->badges().isEmpty());
+        CHECK_EQ(reloaded->seatsOfGuest(1), (QList<SeatId>{{7, 1}}));
+        CHECK(reloaded->floorPlan() == loaded->floorPlan());
+    }
+}
+
+TEST(storage_raises_the_version_only_for_symbols) {
+    const auto versionOf = [](const Event &event) {
+        return QJsonDocument::fromJson(EventStorage::toJson(event)).object().value("version").toInt();
+    };
+    // Without symbols, older TableIO versions can still open the file ...
+    const auto event = support::smallEvent();
+    CHECK_EQ(versionOf(*event), 2);
+    CHECK(!EventStorage::toJson(*event).contains("badges"));
+
+    // ... with symbols they refuse it instead of losing the symbols the next time they save.
+    Guest guest = *event->guest(1);
+    guest.setBadges({{BadgeSymbol::Dot, BadgeColour::Grey}});
+    event->updateGuest(guest);
+    CHECK_EQ(versionOf(*event), 3);
+
+    guest.setBadges({});
+    event->updateGuest(guest);
+    CHECK_EQ(versionOf(*event), 2);
+}
+
+TEST(storage_skips_unknown_symbols) {
+    const QByteArray json = R"({"format": "tableio-event", "version": 3,
+        "guests": [{"id": 1, "room": 12, "lastName": "Solo",
+                    "badges": {"star": "yellow", "unicorn": "red", "heart": "pink", "flag": 7}}]})";
+    const auto loaded = EventStorage::fromJson(json, support::smallFloorPlan());
+    CHECK(loaded != nullptr);
+    if (loaded) {
+        CHECK_EQ(Badge::text(loaded->guest(1)->badges()), QStringLiteral("Stern (gelb)"));
+    }
 }
 
 TEST(storage_rejects_broken_floor_plan) {

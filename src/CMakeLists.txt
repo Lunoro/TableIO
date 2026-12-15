@@ -8,6 +8,7 @@
 add_library(tableio_core STATIC)
 target_sources(tableio_core PRIVATE
     model/SeatId.h
+    model/Badge.h               model/Badge.cpp
     model/Guest.h               model/Guest.cpp
     model/FloorPlan.h           model/FloorPlan.cpp
     model/Event.h               model/Event.cpp
@@ -48,6 +49,9 @@ target_sources(tableio_ui PRIVATE
     ui/ImportDialog.h           ui/ImportDialog.cpp           ui/importdialog.ui
     ui/EventDialog.h            ui/EventDialog.cpp            ui/eventdialog.ui
     ui/GuestTableModel.h        ui/GuestTableModel.cpp
+    ui/BadgeIcon.h              ui/BadgeIcon.cpp
+    ui/BadgeMenu.h              ui/BadgeMenu.cpp
+    ui/BadgeButton.h            ui/BadgeButton.cpp
     ui/GuestFilterProxyModel.h  ui/GuestFilterProxyModel.cpp
     ui/ImportPreviewModel.h     ui/ImportPreviewModel.cpp)
 target_link_libraries(tableio_ui

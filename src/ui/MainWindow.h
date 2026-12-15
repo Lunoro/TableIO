@@ -98,6 +98,8 @@ private:
     void onAddGuest();
     void onEditGuest();
     void onRemoveGuest();
+    void pinBadges(const Badges &badges);
+    void showGuestContextMenu(const QPoint &position);
     void onImportGuests();
     void onCurrentGuestChanged(const QModelIndex &current);
     void applyFilters();

@@ -27,6 +27,7 @@ qt_add_executable(tableio_tests
     test_storage.cpp
     test_inhouse_parser.cpp
     test_service_list.cpp
+    test_badges.cpp
     test_ui_models.cpp
     test_ui_dialogs.cpp
     test_ui_mainwindow.cpp

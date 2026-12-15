@@ -24,6 +24,7 @@ void GuestDialog::setGuest(const Guest &guest) {
     m_ui->personCountSpinBox->setValue(guest.personCount());
     m_ui->displayNameEdit->setText(guest.displayName());
     m_ui->roomGroupComboBox->setCurrentText(guest.group());
+    m_ui->badgeButton->setBadges(guest.badges());
 
     // Index 0 is "– bitte wählen –" and stands for "no state".
     const int stateIndex = guest.state().isEmpty() ? 0 : m_ui->stateComboBox->findText(guest.state());
@@ -39,6 +40,7 @@ Guest GuestDialog::guest() const {
     result.setState(m_ui->stateComboBox->currentIndex() > 0 ? m_ui->stateComboBox->currentText() : QString());
     result.setDisplayName(m_ui->displayNameEdit->text());
     result.setGroup(m_ui->roomGroupComboBox->currentText());
+    result.setBadges(m_ui->badgeButton->badges());
     return result;
 }
 

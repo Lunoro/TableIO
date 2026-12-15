@@ -1,6 +1,7 @@
 #include "TestFramework.h"
 #include "TestSupport.h"
 
+#include "ui/BadgeMenu.h"
 #include "ui/FloorPlanScene.h"
 #include "ui/GuestDialog.h"
 #include "ui/ImportDialog.h"
@@ -25,9 +26,19 @@ void fillWithDemoData(Event &event) {
     const QStringList states = {QStringLiteral("Sachsen"), QStringLiteral("Berlin"), QStringLiteral("Bayern"),
                                 QStringLiteral("Mecklenburg-Vorpommern")};
     const QStringList groups = {QStringLiteral("Kegelclub"), QString(), QStringLiteral("Chor"), QString(), QString()};
+    const QHash<int, Badges> badges = {
+        {22, {{BadgeSymbol::Star, BadgeColour::Yellow}}},
+        {113, {{BadgeSymbol::Star, BadgeColour::Yellow}, {BadgeSymbol::Cake, BadgeColour::Purple}}},
+        {115, {{BadgeSymbol::Leaf, BadgeColour::Green}}},
+        {122, {{BadgeSymbol::Wheelchair, BadgeColour::Blue}}},
+        {125, {{BadgeSymbol::Heart, BadgeColour::Red}}},
+        {212, {{BadgeSymbol::Attention, BadgeColour::Orange}}},
+        {421, {{BadgeSymbol::Star, BadgeColour::Yellow}, {BadgeSymbol::Paw, BadgeColour::Grey}}},
+    };
     int index = 0;
     for (const Guest &original : event.guests()) {
         Guest guest = original;
+        guest.setBadges(badges.value(guest.roomNumber()));
         guest.setState(states.at(index % states.size()));
         guest.setGroup(groups.at(index % groups.size()));
         if (index % 3 == 0) {
@@ -98,6 +109,19 @@ TEST(screenshots_of_all_windows) {
     ImportDialog import;
     import.loadFile(support::samplePdfPath());
     save(import, "import-dialog.png");
+
+    // The context menu of the guest list (see MainWindow::showGuestContextMenu)
+    window.selectGuest(window.event()->guestByRoom(22)->id());
+    BadgeMenu menu;
+    menu.setBadges(window.event()->guestByRoom(22)->badges());
+    menu.addSeparator();
+    menu.addActions({support::child<QAction>(window, "actionEditGuest"),
+                     support::child<QAction>(window, "actionRemoveGuest")});
+    save(menu, "badge-menu.png");
+
+    GuestDialog guest(*window.event());
+    guest.setGuest(*window.event()->guestByRoom(421));
+    save(guest, "guest-dialog.png");
 
     SeatDialog seat(*window.event(), {706, 1});
     seat.preselectGuest(window.event()->guestByRoom(425)->id());

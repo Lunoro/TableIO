@@ -19,7 +19,8 @@ class GuestTableModel : public QAbstractTableModel {
 
 public:
     enum Column {
-        RoomColumn, NameColumn, DisplayNameColumn, GroupColumn, StateColumn, PersonsColumn, SeatsColumn, StatusColumn,
+        RoomColumn, NameColumn, BadgesColumn, DisplayNameColumn, GroupColumn, StateColumn, PersonsColumn,
+        SeatsColumn, StatusColumn,
         ColumnCount
     };
     enum Role {

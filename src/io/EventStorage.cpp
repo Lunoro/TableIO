@@ -9,15 +9,52 @@
 #include <QJsonObject>
 #include <QSaveFile>
 
+#include <algorithm>
+
 namespace {
 
 const QLatin1String FormatName("tableio-event");
-constexpr int FormatVersion = 2;
+
+// Format versions:
+//   1  master data, guests, seats
+//   2  + the event's own floor plan
+//   3  + symbols pinned to guests ("badges")
+constexpr int NewestVersion = 3;
+
+/// The oldest version that can hold this event. As long as no guest has a symbol,
+/// older programs can still open the file. With symbols they refuse it - they
+/// would otherwise drop the symbols the next time they save.
+int requiredVersion(const Event &event) {
+    const QList<Guest> &guests = event.guests();
+    const bool hasBadges = std::any_of(guests.begin(), guests.end(),
+                                       [](const Guest &guest) { return !guest.badges().isEmpty(); });
+    return hasBadges ? 3 : 2;
+}
 
 void setError(QString *error, const QString &message) {
     if (error != nullptr) {
         *error = message;
     }
+}
+
+/// {"star": "yellow", "heart": "red"}
+QJsonObject badgesToJson(const Badges &badges) {
+    QJsonObject object;
+    for (auto it = badges.cbegin(); it != badges.cend(); ++it) {
+        object.insert(Badge::key(it.key()), Badge::key(it.value()));
+    }
+    return object;
+}
+
+/// Unknown symbols or colours are skipped - they must not block the whole file.
+Badges badgesFromJson(const QJsonObject &object) {
+    Badges badges;
+    for (const BadgeSymbol symbol : Badge::symbols()) {
+        if (const auto colour = Badge::colourFromKey(object.value(Badge::key(symbol)).toString())) {
+            badges.insert(symbol, *colour);
+        }
+    }
+    return badges;
 }
 
 QJsonObject guestToJson(const Guest &guest) {
@@ -38,6 +75,9 @@ QJsonObject guestToJson(const Guest &guest) {
     if (!guest.group().isEmpty()) {
         object.insert(QStringLiteral("group"), guest.group());
     }
+    if (!guest.badges().isEmpty()) {
+        object.insert(QStringLiteral("badges"), badgesToJson(guest.badges()));
+    }
     return object;
 }
 
@@ -50,6 +90,7 @@ Guest guestFromJson(const QJsonObject &object) {
     guest.setState(object.value(QStringLiteral("state")).toString());
     guest.setDisplayName(object.value(QStringLiteral("displayName")).toString());
     guest.setGroup(object.value(QStringLiteral("group")).toString());
+    guest.setBadges(badgesFromJson(object.value(QStringLiteral("badges")).toObject())); // missing before version 3
     return guest;
 }
 
@@ -78,7 +119,7 @@ QByteArray EventStorage::toJson(const Event &event) {
 
     const QJsonObject root{
         {QStringLiteral("format"), FormatName},
-        {QStringLiteral("version"), FormatVersion},
+        {QStringLiteral("version"), requiredVersion(event)},
         {QStringLiteral("name"), event.name()},
         {QStringLiteral("date"), event.date().toString(Qt::ISODate)},
         {QStringLiteral("floorPlan"), FloorPlanStorage::toJson(event.floorPlan())},
@@ -102,7 +143,7 @@ std::unique_ptr<Event> EventStorage::fromJson(const QByteArray &json, const Floo
         setError(error, QStringLiteral("Die Datei ist keine TableIO-Veranstaltung."));
         return nullptr;
     }
-    if (root.value(QStringLiteral("version")).toInt() > FormatVersion) {
+    if (root.value(QStringLiteral("version")).toInt() > NewestVersion) {
         setError(error, QStringLiteral("Die Datei stammt aus einer neueren TableIO-Version."));
         return nullptr;
     }

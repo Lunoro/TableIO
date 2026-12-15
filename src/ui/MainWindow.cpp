@@ -1,5 +1,8 @@
 #include "MainWindow.h"
 
+#include "BadgeButton.h"
+#include "BadgeIcon.h"
+#include "BadgeMenu.h"
 #include "EventDialog.h"
 #include "FloorPlanPalette.h"
 #include "FloorPlanScene.h"
@@ -29,6 +32,7 @@
 #include <QLineF>
 #include <QMenu>
 #include <QMessageBox>
+#include <QScrollBar>
 #include <QStandardPaths>
 #include <QTime>
 
@@ -83,7 +87,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_ui->mainSplitter->setStretchFactor(0, 0);
     m_ui->mainSplitter->setStretchFactor(1, 1);
     m_ui->mainSplitter->setStretchFactor(2, 0);
-    m_ui->mainSplitter->setSizes({560, 900, 300});
+    m_ui->mainSplitter->setSizes({640, 900, 300});
 
     m_floorPlan = new FloorPlanScene(FloorPlanScene::Mode::Staff, this);
     m_ui->floorPlanView->setFloorPlanScene(m_floorPlan);
@@ -124,6 +128,9 @@ void MainWindow::setupGuestList() {
     view->verticalHeader()->hide();
     view->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
     view->horizontalHeader()->setStretchLastSection(true);
+    view->setContextMenuPolicy(Qt::CustomContextMenu); // right click: see showGuestContextMenu()
+    // Icons are scaled down to this size, so leave room for all symbols side by side.
+    view->setIconSize({static_cast<int>(Badge::symbols().size()) * BadgeIcon::Size, BadgeIcon::Size});
 }
 
 void MainWindow::setupConnections() {
@@ -141,6 +148,8 @@ void MainWindow::setupConnections() {
     connect(m_ui->actionEditGuest, &QAction::triggered, this, &MainWindow::onEditGuest);
     connect(m_ui->actionRemoveGuest, &QAction::triggered, this, &MainWindow::onRemoveGuest);
     connect(m_ui->guestTableView, &QTableView::doubleClicked, m_ui->actionEditGuest, &QAction::trigger);
+    connect(m_ui->guestTableView, &QTableView::customContextMenuRequested, this, &MainWindow::showGuestContextMenu);
+    connect(m_ui->guestBadgeButton, &BadgeButton::badgesChanged, this, &MainWindow::pinBadges);
     connect(m_ui->guestTableView->selectionModel(), &QItemSelectionModel::currentRowChanged, this,
             &MainWindow::onCurrentGuestChanged);
 
@@ -461,6 +470,30 @@ void MainWindow::onRemoveGuest() {
     }
 }
 
+void MainWindow::pinBadges(const Badges &badges) {
+    const Guest *guest = m_event->guest(m_selectedGuestId);
+    if (guest == nullptr) {
+        return;
+    }
+    Guest updated = *guest;
+    updated.setBadges(badges);
+    m_event->updateGuest(updated);
+}
+
+void MainWindow::showGuestContextMenu(const QPoint &position) {
+    const QModelIndex index = m_ui->guestTableView->indexAt(position);
+    if (!index.isValid()) {
+        return; // empty space below the last guest
+    }
+    m_ui->guestTableView->setCurrentIndex(index); // the menu always applies to the selected guest
+    BadgeMenu menu(this);
+    menu.setBadges(m_event->guest(m_selectedGuestId)->badges());
+    connect(&menu, &BadgeMenu::badgesChanged, this, &MainWindow::pinBadges);
+    menu.addSeparator();
+    menu.addActions({m_ui->actionEditGuest, m_ui->actionRemoveGuest});
+    menu.exec(m_ui->guestTableView->viewport()->mapToGlobal(position));
+}
+
 void MainWindow::onImportGuests() {
     ImportDialog dialog(this);
     if (dialog.exec() != QDialog::Accepted) {
@@ -475,8 +508,13 @@ void MainWindow::selectGuest(Guest::Id guestId) {
     const int sourceRow = m_guestModel->rowOfGuest(guestId);
     const QModelIndex proxyIndex = m_guestProxy->mapFromSource(m_guestModel->index(sourceRow, 0));
     if (proxyIndex.isValid()) {
+        // Show the row, but leave the columns where they are: this also runs after every
+        // change to a guest, and the list must not jump back to the first column then.
+        QScrollBar *columns = m_ui->guestTableView->horizontalScrollBar();
+        const int firstColumn = columns->value();
         m_ui->guestTableView->setCurrentIndex(proxyIndex); // triggers onCurrentGuestChanged
         m_ui->guestTableView->scrollTo(proxyIndex);
+        columns->setValue(firstColumn);
     } else {
         // The guest does not exist (any more) or is filtered out.
         m_ui->guestTableView->setCurrentIndex({});
@@ -957,6 +995,7 @@ void MainWindow::refreshDetail() {
         m_ui->guestStateValueLabel->setText(guest->state().isEmpty() ? QStringLiteral("–") : guest->state());
         m_ui->guestSeatsValueLabel->setText(seats.isEmpty() ? QStringLiteral("noch nicht platziert") : seatListText(seats));
         m_ui->guestPlacementValueLabel->setText(QStringLiteral("%1 von %2 platziert").arg(seats.size()).arg(guest->personCount()));
+        m_ui->guestBadgeButton->setBadges(guest->badges());
         // While chairs are being picked the button ends that mode.
         m_ui->assignSeatsButton->setEnabled(m_pendingGuestId == guest->id() || m_event->openPersonCount(guest->id()) > 0);
         m_ui->releaseGuestSeatsButton->setEnabled(!seats.isEmpty());
