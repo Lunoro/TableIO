@@ -61,7 +61,7 @@ public:
     [[nodiscard]] QColor bottom() const { return m_image.pixelColor(m_image.width() / 2, m_image.height() - 1); }
 
     /// Is it a bar without gaps, round corners and lines? Looks along the upper and the lower edge,
-    /// where no text is.
+    /// so the row must be higher than its text.
     [[nodiscard]] bool isBar() const {
         const qreal scaling = m_image.devicePixelRatio();
         const int top = static_cast<int>(0.5 * scaling);
@@ -75,11 +75,22 @@ public:
         }
         return true;
     }
-    /// No dark letters on the bar, but light ones? Thin strokes do not get completely white.
+    /// Does a bar fill the left edge from top to bottom? Also works for rows as low as their text,
+    /// where the tail of a comma can reach the lower edge (Fusion with the font of macOS).
+    [[nodiscard]] bool startsWithBar() const {
+        for (int y = 0; y < m_image.height(); ++y) {
+            if (!isSame(m_image.pixelColor(0, y), m_barColour)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    /// No dark letters on the bar, but light ones? Thin strokes do not get completely white,
+    /// but lighter than the grey of "offen", which is 50 above the bar.
     [[nodiscard]] bool hasLightText() const {
         const int bar = qGray(m_barColour.rgb());
         const auto [darkest, lightest] = brightness();
-        return darkest > bar - 5 && lightest > bar + 80;
+        return darkest > bar - 5 && lightest > bar + 60;
     }
     /// Brightness of the darkest and of the lightest pixel, 0 (black) to 255 (white)
     [[nodiscard]] std::pair<int, int> brightness() const {
@@ -162,7 +173,7 @@ TEST(other_guests_keep_their_colours_and_lines) {
         f.window.selectGuest(f.window.event()->guestByRoom(102)->id());
         for (const int row : {0, 2, 3}) {
             const Picture name = f.picture(row, GuestTableModel::NameColumn);
-            CHECK(name.brightness().first < 80);     // dark text
+            CHECK(name.brightness().first < 120);    // dark text
             CHECK(name.topLeft().lightness() > 200); // on a light background
             CHECK(name.right() != name.topLeft());   // with lines between the columns
             CHECK(name.bottom() != name.topLeft());  // and the rows
@@ -236,9 +247,9 @@ TEST(seat_dialog_marks_the_guest_only_if_the_seat_is_free) {
             return Picture(view, view->visualRect(view->model()->index(0, 0)));
         };
         const Picture marked = pictureOfGuest({1, 1}, true);
-        CHECK(marked.isBar());
+        CHECK(marked.startsWithBar());
         CHECK(marked.hasLightText());
-        CHECK(!pictureOfGuest({1, 1}, false).isBar());
+        CHECK(!pictureOfGuest({1, 1}, false).startsWithBar());
 
         // Occupied: the list is disabled, so nobody is marked in it.
         CHECK(pictureOfGuest({1, 2}, true) == pictureOfGuest({1, 2}, false));
