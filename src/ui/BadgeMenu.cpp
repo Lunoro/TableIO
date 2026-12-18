@@ -6,7 +6,7 @@
 #include <QToolButton>
 #include <QWidgetAction>
 
-BadgeMenu::BadgeMenu(QWidget *parent) : QMenu(parent) {
+BadgeMenu::BadgeMenu(QWidget *parent, bool close_after_set) : QMenu(parent) {
     // One row per symbol, one column per colour
     auto *sheet = new QWidget(this);
     // A look of our own instead of the native one: macOS would draw a bevel around all
@@ -28,7 +28,7 @@ BadgeMenu::BadgeMenu(QWidget *parent) : QMenu(parent) {
             button->setIconSize(QSize(BadgeIcon::Size, BadgeIcon::Size));
             button->setToolTip(Badge::text({{symbol, colour}}));
             button->setCheckable(true);
-            connect(button, &QToolButton::clicked, this, [this, symbol, colour] { toggle(symbol, colour); });
+            connect(button, &QToolButton::clicked, this, [this, symbol, colour, close_after_set] { toggle(symbol, colour, close_after_set); });
             grid->addWidget(button, row, column++);
             m_buttons.insert({symbol, colour}, button);
         }
@@ -49,7 +49,7 @@ void BadgeMenu::setBadges(const Badges &badges) {
     }
 }
 
-void BadgeMenu::toggle(BadgeSymbol symbol, BadgeColour colour) {
+void BadgeMenu::toggle(BadgeSymbol symbol, BadgeColour colour, bool close_after_set) {
     Badges badges = m_badges;
     if (badges.contains(symbol) && badges.value(symbol) == colour) {
         badges.remove(symbol);
@@ -57,6 +57,6 @@ void BadgeMenu::toggle(BadgeSymbol symbol, BadgeColour colour) {
         badges.insert(symbol, colour); // replaces the same symbol in another colour
     }
     setBadges(badges);
-    close();
+    if (close_after_set) close();
     emit badgesChanged(badges);
 }

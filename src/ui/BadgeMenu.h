@@ -27,7 +27,7 @@ class BadgeMenu : public QMenu {
     Q_OBJECT
 
 public:
-    explicit BadgeMenu(QWidget *parent = nullptr);
+    explicit BadgeMenu(QWidget *parent = nullptr, bool close_after_set = true);
 
     [[nodiscard]] const Badges &badges() const { return m_badges; }
     void setBadges(const Badges &badges);
@@ -37,7 +37,7 @@ signals:
     void badgesChanged(const Badges &badges);
 
 private:
-    void toggle(BadgeSymbol symbol, BadgeColour colour);
+    void toggle(BadgeSymbol symbol, BadgeColour colour, bool close_after_set);
 
     Badges m_badges;
     QMap<std::pair<BadgeSymbol, BadgeColour>, QToolButton *> m_buttons;

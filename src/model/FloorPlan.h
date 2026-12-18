@@ -3,7 +3,6 @@
 #include "SeatId.h"
 
 #include <QList>
-#include <QPointF>
 #include <QRectF>
 #include <QSizeF>
 #include <QString>

@@ -9,7 +9,6 @@
 #include <QList>
 #include <QObject>
 #include <QString>
-#include <QStringList>
 
 /// What occupies a single seat.
 struct SeatOccupancy {

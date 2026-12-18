@@ -4,7 +4,7 @@
 #include "ui_guestdialog.h"
 
 GuestDialog::GuestDialog(const Event &event, QWidget *parent)
-    : QDialog(parent), m_ui(std::make_unique<Ui::GuestDialog>()), m_event(event) {
+: QDialog(parent), m_ui(std::make_unique<Ui::GuestDialog>()), m_event(event) {
     m_ui->setupUi(this);
     setWindowTitle(QStringLiteral("Gast anlegen"));
     m_ui->roomGroupComboBox->addItems(m_event.groups());

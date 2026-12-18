@@ -3,7 +3,7 @@
 #include "BadgeIcon.h"
 #include "BadgeMenu.h"
 
-BadgeButton::BadgeButton(QWidget *parent) : QPushButton(parent), m_menu(new BadgeMenu(this)) {
+BadgeButton::BadgeButton(QWidget *parent) : QPushButton(parent), m_menu(new BadgeMenu(this, false)) {
     setMenu(m_menu); // a click on the button opens it
     connect(m_menu, &BadgeMenu::badgesChanged, this, [this](const Badges &badges) {
         setBadges(badges);
