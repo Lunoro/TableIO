@@ -237,6 +237,8 @@ TEST(seat_dialog_for_occupied_seat_only_allows_release) {
     CHECK(!child<QGroupBox>(dialog, "placeholderGroupBox")->isEnabled());
     CHECK(!child<QPushButton>(dialog, "assignButton")->isEnabled());
     CHECK(child<QPushButton>(dialog, "releaseSeatButton")->isEnabled());
+    dialog.preselectGuest(1);                 // the guest selected in the main window
+    CHECK(child<QLabel>(dialog, "suggestionLabel")->text().isEmpty());
 
     dialog.accept();
     CHECK(dialog.action() == SeatDialog::Action::None);

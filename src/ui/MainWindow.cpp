@@ -12,6 +12,7 @@
 #include "GuestTableModel.h"
 #include "ImportDialog.h"
 #include "SeatDialog.h"
+#include "SelectedRowDelegate.h"
 #include "TableDialog.h"
 #include "ViewerWindow.h"
 #include "io/EventStorage.h"
@@ -123,6 +124,7 @@ void MainWindow::setupGuestList() {
     view->setSelectionMode(QAbstractItemView::SingleSelection);
     view->setEditTriggers(QAbstractItemView::NoEditTriggers);
     view->setAlternatingRowColors(true);
+    view->setItemDelegate(new SelectedRowDelegate(view));
     view->setSortingEnabled(true); // click a column header to sort, e.g. by group or display name
     view->sortByColumn(GuestTableModel::RoomColumn, Qt::AscendingOrder);
     view->verticalHeader()->hide();

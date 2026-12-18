@@ -136,6 +136,7 @@ src/
     FloorPlanItems    Grafikelemente für Räume, Tische und Stühle
     FloorPlanPalette  Palette des Editors (Drag & Drop in die FloorPlanView)
     BadgeMenu         Auswahl der Symbole; BadgeButton öffnet sie, BadgeIcon zeichnet sie
+    SelectedRowDelegate  markierte Zeile in Tabellen und Listen als durchgehender Balken
 resources/            Standard-Tischplan (wird einkompiliert)
 tests/                Tests mit eigenem Mini-Framework (TestFramework.h)
 tools/                Generatoren für Standard-Tischplan und Beispiel-PDF

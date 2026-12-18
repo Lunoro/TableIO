@@ -86,10 +86,7 @@ QVariant GuestTableModel::data(const QModelIndex &index, int role) const {
     // The symbols are a picture, so they need other roles than the text columns.
     if (index.column() == BadgesColumn) {
         if (role == Qt::DecorationRole && !guest.badges().isEmpty()) {
-            const QPixmap symbols = BadgeIcon::row(guest.badges());
-            QIcon icon(symbols);
-            icon.addPixmap(symbols, QIcon::Selected); // else macOS tints them in the selected row
-            return icon;
+            return QIcon(BadgeIcon::row(guest.badges()));
         }
         if (role == Qt::ToolTipRole || role == Qt::AccessibleTextRole) {
             return Badge::text(guest.badges());

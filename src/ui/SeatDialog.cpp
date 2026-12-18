@@ -1,5 +1,6 @@
 #include "SeatDialog.h"
 
+#include "SelectedRowDelegate.h"
 #include "model/Event.h"
 #include "ui_seatdialog.h"
 
@@ -29,6 +30,7 @@ SeatDialog::SeatDialog(const Event &event, SeatId seat, QWidget *parent)
     m_ui->seatTitleLabel->setText(QStringLiteral("Tisch %1 / Platz %2").arg(seat.table).arg(seat.seat));
     m_ui->guestResultListView->setModel(m_guestListModel);
     m_ui->guestResultListView->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_ui->guestResultListView->setItemDelegate(new SelectedRowDelegate(m_ui->guestResultListView));
 
     // What the dialog offers depends on the current occupancy.
     const SeatOccupancy occupancy = m_event.occupancy(seat);
@@ -150,7 +152,7 @@ void SeatDialog::rebuildGuestList() {
 
 void SeatDialog::updateSuggestion() {
     const Guest::Id id = guestId();
-    if (id == Guest::InvalidId) {
+    if (id == Guest::InvalidId || !m_ui->assignGroupBox->isEnabled()) { // an occupied seat is not given away
         m_ui->suggestionLabel->clear();
         return;
     }
