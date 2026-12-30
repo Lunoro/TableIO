@@ -121,7 +121,7 @@ zeigt Gästen auf einem Fernseher, welche Plätze noch frei sind – ohne Namen.
     <rect x="260" y="130" width="160" height="44" rx="6" fill="#e2efda" stroke="#387d22"/><text x="340" y="150" text-anchor="middle">tableio_core</text><text x="340" y="166" text-anchor="middle" font-size="10">model + io (+ Ressource)</text>
     <rect x="500" y="20" width="160" height="34" rx="6" fill="#f2f2f2" stroke="#999"/><text x="580" y="42" text-anchor="middle">Qt6 Widgets/Gui</text>
     <rect x="500" y="110" width="160" height="34" rx="6" fill="#f2f2f2" stroke="#999"/><text x="580" y="132" text-anchor="middle">Qt6 Core</text>
-    <rect x="500" y="150" width="160" height="34" rx="6" fill="#f2f2f2" stroke="#999"/><text x="580" y="172" text-anchor="middle">Poppler, Qt6 Gui (PDF)</text>
+    <rect x="500" y="150" width="160" height="34" rx="6" fill="#f2f2f2" stroke="#999"/><text x="580" y="172" text-anchor="middle">Poppler, Qt6 Gui, Network</text>
     <line x1="170" y1="40" x2="258" y2="65" stroke="#555" marker-end="url(#a)"/>
     <line x1="170" y1="105" x2="258" y2="80" stroke="#555" marker-end="url(#a)"/>
     <line x1="340" y1="94" x2="340" y2="128" stroke="#555" marker-end="url(#a)"/>
@@ -131,7 +131,7 @@ zeigt Gästen auf einem Fernseher, welche Plätze noch frei sind – ohne Namen.
   </g>
 </svg>
 <p>Programm und Tests teilen sich dieselben zwei statischen Bibliotheken. Dadurch testen die Tests genau
-den Code, der auch im Programm läuft. Poppler und Qt6 Gui (für <code>QPdfWriter</code>) sind <code>PRIVATE</code> an
+den Code, der auch im Programm läuft. Poppler, Qt6 Gui (für <code>QPdfWriter</code>) und Qt6 Network (für <code>UpdateChecker</code>) sind <code>PRIVATE</code> an
 <code>tableio_core</code> gebunden: Kein anderer Teil des Projekts sieht sie.</p>
 
 <h3>Die oberste CMakeLists.txt</h3>
@@ -145,7 +145,7 @@ add_subdirectory(src)            # tableio_core, tableio_ui und die Anwendung Ta
 add_subdirectory(tools)          # make_sample_pdf
 add_subdirectory(tests)          # tableio_tests
 
-include(TableIOPackaging)        # Installation und Pakete: ZIP unter Windows, DMG unter macOS</pre>
+include(TableIOPackaging)        # Installation und Pakete: Installer und ZIP unter Windows, DMG unter macOS</pre>
 <table>
   <tr><th>Modul</th><th>Aufgabe</th></tr>
   <tr><td><code>TableIODependencies</code></td><td>Findet Qt und Poppler – über vcpkg (CMake-Paket) oder Homebrew (pkg-config) – und bietet
@@ -155,13 +155,13 @@ include(TableIOPackaging)        # Installation und Pakete: ZIP unter Windows, D
   <tr><td><code>TableIORuntime</code></td><td>Kopiert unter Windows Qt-Plugins und die MinGW-Laufzeit in den Build-Ordner, damit die Programme
       dort auch per Doppelklick starten.</td></tr>
   <tr><td><code>TableIOPackaging</code></td><td><code>cmake --install</code> und CPack: unter Windows sammelt CMake alle DLLs selbst ein
-      (<code>RUNTIME_DEPENDENCIES</code>), unter macOS macht <code>macdeployqt</code> die App eigenständig.</td></tr>
+      (<code>RUNTIME_DEPENDENCIES</code>), unter macOS macht <code>macdeployqt</code> die App eigenständig. Den Windows-Installer baut CPack mit Inno Setup.</td></tr>
 </table>
 
 <h3>Presets: ein Befehl für alles</h3>
 <p><code>CMakePresets.json</code> beschreibt die Konfigurationen. Ein <b>Workflow-Preset</b> konfiguriert, baut, testet
 und packt in einem Schritt – genau das tut auch die GitHub Action:</p>
-<pre>cmake --workflow --preset windows-mingw-release   # Windows, ZIP
+<pre>cmake --workflow --preset windows-mingw-release   # Windows, ZIP (mit Inno Setup auch der Installer)
 cmake --workflow --preset macos-release           # macOS Apple Silicon mit Homebrew, DMG</pre>
 
 <h3>Was Qt beim Bauen automatisch erledigt</h3>
@@ -183,8 +183,9 @@ verständlichen Meldung ab, statt mit „Qt6Config.cmake not found“.</div>
 
 <h3>GitHub Action</h3>
 <p><code>.github/workflows/build.yml</code> läuft bei jedem Push auf zwei Rechnern von GitHub: Windows (Visual Studio, Qt über
-vcpkg) und einem Mac mit Apple-Silicon-Prozessor (Qt über Homebrew). Beide bauen, testen und packen; das ZIP und
-das DMG stehen danach als Artefakte zum Herunterladen bereit, bei einem Tag wie <code>v1.0.0</code> auch als Release.
+vcpkg) und einem Mac mit Apple-Silicon-Prozessor (Qt über Homebrew). Beide bauen, testen und packen; Installer, ZIP und
+DMG stehen danach als Artefakte zum Herunterladen bereit, bei einem Tag wie <code>v1.1.0</code> auch als Release.
+Der Windows-Lauf installiert TableIO probeweise, startet es und deinstalliert es wieder.
 vcpkgs fertige Pakete werden zwischen den Läufen aufgehoben, damit Qt nur beim ersten Mal gebaut wird.</p>
 
 <!-- ======================================================================= -->
@@ -200,7 +201,7 @@ vcpkgs fertige Pakete werden zwischen den Läufen aufgehoben, damit Qt nur beim 
     <g transform="translate(0 16)">
     <rect x="10" y="90" width="660" height="46" rx="8" fill="#dae3f3" stroke="#2e75b6"/>
     <text x="20" y="108" font-weight="bold">io</text>
-    <text x="20" y="126">EventStorage · FloorPlanStorage · PdfTextExtractor · InhouseListParser · ServiceList · ServiceListPdf</text>
+    <text x="20" y="126">EventStorage · FloorPlanStorage · PdfTextExtractor · InhouseListParser · ServiceList · ServiceListPdf · UpdateChecker</text>
     <rect x="10" y="154" width="660" height="46" rx="8" fill="#e2efda" stroke="#387d22"/>
     <text x="20" y="172" font-weight="bold">model</text>
     <text x="20" y="190">SeatId · Badge · Guest · FloorPlan (Table, Seat, Area) · ElementTemplate · Event</text>
@@ -650,6 +651,23 @@ QPainter painter(&amp;writer);
 drawHeader(painter, event, printedAt, page, pageCount);
 ...
 writer.newPage();                    // nächste Seite</pre>
+
+<h3>Nach einer neuen Version suchen</h3>
+<ol>
+  <li><code>main.cpp</code> ruft nach dem Öffnen des Fensters <code>MainWindow::checkForUpdates</code> auf. Ein <code>QTimer</code>
+      wiederholt das alle sechs Stunden, der Menüpunkt „Hilfe → Nach Updates suchen …“ sofort.</li>
+  <li><code>UpdateChecker::check</code> schickt mit <code>QNetworkAccessManager::get</code> eine Anfrage an GitHub und kehrt
+      <b>sofort</b> zurück. Das Programm läuft weiter, während die Antwort unterwegs ist.</li>
+  <li>Ist sie da, sendet <code>QNetworkReply</code> das Signal <code>finished</code>. <code>UpdateChecker::parseRelease</code> liest
+      Versionsnummer und Dateien aus dem JSON; <code>QVersionNumber</code> vergleicht als Zahlen (1.10 ist neuer als 1.9).</li>
+  <li>Je nach Ergebnis kommt genau eines der Signale <code>updateAvailable</code>, <code>upToDate</code> oder <code>failed</code>.
+      Das Hauptfenster zeigt es rechts in der Statusleiste: ein Text oder der Knopf „Version … herunterladen“.</li>
+  <li>Der Knopf öffnet mit <code>QDesktopServices::openUrl</code> den Installer bzw. das DMG im Browser.</li>
+</ol>
+<pre>m_reply = m_network-&gt;get(request);    // wartet nicht
+connect(m_reply, &amp;QNetworkReply::finished, this, [this, reply = m_reply.data()] { onFinished(reply); });</pre>
+<p>Die Tests brauchen dafür kein Internet: Sie setzen statt GitHub eine <code>data:</code>-Adresse ein, die ihre Antwort
+schon enthält.</p>
 
 <h3>Einen Tisch umnummerieren</h3>
 <ol>

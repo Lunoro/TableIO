@@ -39,22 +39,42 @@ Fenster für den Fernseher im Gästebereich zeigt denselben Plan, aber nur
   sortiert nach Zimmernummer, also Haus für Haus – wer noch keinen Platz hat, steht unten unter
   „Ohne Tisch“. Kopf, Spalten und Summenzeile sind wie bei der Protel-Liste aufgebaut
 - **TV-Ansicht** (Strg+T, Vollbild mit F11)
+- **Hinweis auf neue Versionen** unten rechts im Fenster: Ein Klick auf „Version … herunterladen“ lädt
+  den Installer bzw. das DMG im Browser. Kein Dialog, der bei der Arbeit stört
 - **Speichern** als `.tableio`-Datei samt eigenem Tischplan, danach automatisches Speichern
   nach jeder Änderung. Dateien älterer Versionen lassen sich weiterhin öffnen
+
+![Hinweis auf eine neue Version](docs/screenshots/update-available.png)
 
 ## Herunterladen
 
 Bei jedem Push baut GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml))
 TableIO für **Windows (x64)** und **macOS (Apple Silicon)**, lässt alle Tests laufen und stellt
-je eine Datei bereit:
+diese Dateien bereit:
 
-- auf der Seite des Laufs unter *Actions* → *Artifacts*:
-  `TableIO-1.0.0-Windows-x64.zip` und `TableIO-1.0.0-macOS-arm64.dmg`
-- bei einem Tag wie `v1.0.0` zusätzlich als Release mit genau diesen zwei Dateien
+| Datei | Wofür |
+| --- | --- |
+| `TableIO-1.1.0-Windows-x64-Setup.exe` | Windows: Installer mit Startmenü-Eintrag und Deinstallation |
+| `TableIO-1.1.0-Windows-x64.zip` | Windows ohne Installation: entpacken und `TableIO.exe` starten |
+| `TableIO-1.1.0-macOS-arm64.dmg` | macOS mit Apple Silicon |
 
-Windows: ZIP entpacken und `TableIO.exe` starten – alles Nötige liegt daneben.
+- nach jedem Lauf auf seiner Seite unter *Actions* → *Artifacts*
+- bei einem Tag wie `v1.1.0` zusätzlich als [Release](https://github.com/Lunoro/TableIO/releases/latest)
+
+Windows: Setup starten. Es installiert nur für den angemeldeten Benutzer und braucht keine
+Administratorrechte. Ein neueres Setup ersetzt die vorhandene Version. Der Installer ist nicht
+signiert; Windows warnt deshalb („Weitere Informationen“ → „Trotzdem ausführen“).
 macOS: DMG öffnen und TableIO in den Programme-Ordner ziehen. Die App ist nicht von Apple
 beglaubigt; beim ersten Start deshalb per Rechtsklick → „Öffnen“ zulassen.
+
+### Eine neue Version veröffentlichen
+
+1. Versionsnummer in `CMakeLists.txt` (`VERSION`) und `vcpkg.json` erhöhen, auf `master` pushen
+2. Einen Tag mit derselben Nummer pushen: `git tag v1.2.0`, dann `git push origin v1.2.0`
+
+GitHub Actions baut daraus das Release. Installierte Programme fragen beim Start und danach alle
+sechs Stunden nach dem neuesten Release und bieten es unten rechts an. Passen Tag und
+Versionsnummer nicht zusammen, bricht der Lauf ab.
 
 ## Bauen
 
@@ -91,7 +111,8 @@ aktivieren (unter Windows z. B. `windows-mingw-debug`) und das Profil „Debug�
 Die Programme liegen danach in `build/<preset>/bin/` (auf dem Mac als `TableIO.app`) und starten
 von dort auch per Doppelklick. `cmake --install build/<preset>` stellt eine eigenständige Version in
 `build/<preset>/install/` zusammen, `cpack --preset <preset>` das ZIP bzw. DMG in
-`build/<preset>/package/`.
+`build/<preset>/package/`. Den Windows-Installer erzeugt `cpack` nur, wenn beim Konfigurieren
+[Inno Setup](https://jrsoftware.org/isinfo.php) (ab 6.3) gefunden wurde.
 
 ## Tests
 
@@ -131,6 +152,7 @@ src/
     InhouseListParser Textzeilen → Protel-Einträge
     ServiceList       Inhalt der Serviceliste (nach Zimmer sortiert)
     ServiceListPdf    Serviceliste → PDF im Stil der Protel-Listen (QPdfWriter)
+    UpdateChecker     fragt GitHub nach dem neuesten Release
   ui/                 Fenster, Dialoge, Qt-Modelle und die .ui-Dateien
     FloorPlanScene    Tischplan als QGraphicsScene (Mitarbeiter- und TV-Modus, Editor)
     FloorPlanItems    Grafikelemente für Räume, Tische und Stühle
@@ -144,7 +166,7 @@ cmake/                CMake-Module
   TableIODependencies     Qt und Poppler finden (vcpkg oder Homebrew/pkg-config)
   TableIOCompilerOptions  Warnungen und UTF-8 für den eigenen Code
   TableIORuntime          Qt-Plugins neben die Programme im Build-Ordner kopieren
-  TableIOPackaging        Installation, macdeployqt, ZIP/DMG mit CPack
+  TableIOPackaging        Installation, macdeployqt, Installer/ZIP/DMG mit CPack
 .github/workflows/    GitHub Action: Windows- und macOS-Version bauen, testen, bereitstellen
 ```
 
@@ -187,8 +209,10 @@ build/<preset>/bin/make_sample_pdf inhouse-sample.pdf
 
 Die Anwendung verarbeitet Namen von Hotelgästen. Echte Listen, Exporte und gespeicherte
 Veranstaltungen gehören nicht ins Repository – `.gitignore` schließt `*.pdf`, `*.tableio`
-und den Ordner `samples/` aus, also auch exportierte Servicelisten. Gespeichert wird nur lokal,
-es gibt keine Netzwerkverbindung.
+und den Ordner `samples/` aus, also auch exportierte Servicelisten. Gespeichert wird nur lokal.
+
+Die einzige Netzwerkverbindung ist die Frage nach dem neuesten Release an `api.github.com`. Dabei
+werden keine Daten aus dem Programm übertragen; GitHub sieht wie bei jedem Seitenaufruf die IP-Adresse.
 
 ## Lizenz
 
@@ -196,5 +220,5 @@ Der Quellcode von TableIO steht unter der MIT-Lizenz, siehe [LICENSE](LICENSE).
 
 Die fertigen Programme enthalten außerdem Bibliotheken mit eigenen Lizenzen: Qt wird dynamisch
 gelinkt und steht unter der LGPLv3, [Poppler](https://poppler.freedesktop.org) (PDF-Import) unter
-der GPL. Die ZIP- und DMG-Dateien dürfen deshalb nur zu den Bedingungen der GPL weitergegeben
+der GPL. Installer, ZIP und DMG dürfen deshalb nur zu den Bedingungen der GPL weitergegeben
 werden; der Quellcode dazu ist dieses Repository.
