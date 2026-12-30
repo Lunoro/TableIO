@@ -6,7 +6,7 @@ name: Build
 
 on:
   push:
-    branches: [master]
+    branches: [master, "hotfix/**"]
     tags: ["v*"]
     # Changes to the documentation alone need no new build (saves Actions minutes)
     paths-ignore:
