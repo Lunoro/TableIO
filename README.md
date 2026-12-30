@@ -192,4 +192,9 @@ es gibt keine Netzwerkverbindung.
 
 ## Lizenz
 
-MIT, siehe [LICENSE](LICENSE). Qt wird dynamisch gelinkt und steht unter der LGPLv3.
+Der Quellcode von TableIO steht unter der MIT-Lizenz, siehe [LICENSE](LICENSE).
+
+Die fertigen Programme enthalten außerdem Bibliotheken mit eigenen Lizenzen: Qt wird dynamisch
+gelinkt und steht unter der LGPLv3, [Poppler](https://poppler.freedesktop.org) (PDF-Import) unter
+der GPL. Die ZIP- und DMG-Dateien dürfen deshalb nur zu den Bedingungen der GPL weitergegeben
+werden; der Quellcode dazu ist dieses Repository.
