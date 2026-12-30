@@ -33,37 +33,17 @@ constexpr qreal CardX = 340;
 constexpr qreal CardWidth = 180;
 constexpr qreal PersonsX = 528;
 
-/// One printed line: a guest row or the heading of the "without table" block.
-struct Line {
-    enum class Kind { Row, Heading };
-    Kind kind;
-    ServiceListRow row;
-};
-
-QList<Line> buildLines(const Event &event) {
-    QList<Line> lines;
-    bool headingDone = false;
-    for (const ServiceListRow &row : ServiceList::rows(event)) {
-        if (!row.hasTable() && !headingDone) {
-            lines.append(Line{Line::Kind::Heading, {}});
-            headingDone = true;
-        }
-        lines.append(Line{Line::Kind::Row, row});
-    }
-    return lines;
-}
-
-/// Splits the lines into pages; the last page keeps two lines free for the total line.
-QList<QList<Line>> paginate(const QList<Line> &lines) {
-    QList<QList<Line>> pages(1);
-    for (const Line &line : lines) {
+/// Splits the rows into pages; the last page keeps two lines free for the total line.
+QList<QList<ServiceListRow>> paginate(const QList<ServiceListRow> &rows) {
+    QList<QList<ServiceListRow>> pages(1);
+    for (const ServiceListRow &row : rows) {
         if (pages.last().size() == LinesPerPage) {
-            pages.append(QList<Line>());
+            pages.append(QList<ServiceListRow>());
         }
-        pages.last().append(line);
+        pages.last().append(row);
     }
     if (pages.last().size() > LinesPerPage - 2) {
-        pages.append(QList<Line>());
+        pages.append(QList<ServiceListRow>());
     }
     return pages;
 }
@@ -175,11 +155,11 @@ void drawTotals(QPainter &painter, const ServiceListTotals &totals, qreal y) {
 } // namespace
 
 int ServiceListPdf::pageCount(const Event &event) {
-    return static_cast<int>(paginate(buildLines(event)).size());
+    return static_cast<int>(paginate(ServiceList::rows(event)).size());
 }
 
 bool ServiceListPdf::render(const Event &event, QIODevice *device, const QDateTime &printedAt) {
-    const QList<QList<Line>> pages = paginate(buildLines(event));
+    const QList<QList<ServiceListRow>> pages = paginate(ServiceList::rows(event));
 
     QPdfWriter writer(device);
     writer.setPageSize(QPageSize(QPageSize::A4));
@@ -194,7 +174,6 @@ bool ServiceListPdf::render(const Event &event, QIODevice *device, const QDateTi
     }
     painter.setRenderHint(QPainter::Antialiasing);
 
-    int previousTable = -1;
     for (qsizetype pageIndex = 0; pageIndex < pages.size(); ++pageIndex) {
         if (pageIndex > 0) {
             writer.newPage();
@@ -202,24 +181,13 @@ bool ServiceListPdf::render(const Event &event, QIODevice *device, const QDateTi
         drawHeader(painter, event, printedAt, static_cast<int>(pageIndex) + 1, static_cast<int>(pages.size()));
 
         qreal y = FirstRowY;
-        for (qsizetype lineIndex = 0; lineIndex < pages.at(pageIndex).size(); ++lineIndex) {
-            const Line &line = pages.at(pageIndex).at(lineIndex);
-            if (line.kind == Line::Kind::Heading) {
-                if (lineIndex > 0) {
-                    drawDashedRule(painter, y - 10);
-                }
-                painter.setPen(Qt::black);
-                painter.setFont(font(8, true));
-                painter.drawText(QPointF(Left, y), QStringLiteral("Ohne Tisch"));
-                previousTable = 0;
-            } else {
-                // Dashed line between two tables (not at the top of a page)
-                if (lineIndex > 0 && line.row.hasTable() && line.row.table != previousTable) {
-                    drawDashedRule(painter, y - 10);
-                }
-                drawRow(painter, line.row, y);
-                previousTable = line.row.table;
+        const QList<ServiceListRow> &rows = pages.at(pageIndex);
+        for (qsizetype i = 0; i < rows.size(); ++i) {
+            // Dashed line between two houses (not at the top of a page)
+            if (i > 0 && rows.at(i).house() != rows.at(i - 1).house()) {
+                drawDashedRule(painter, y - 10);
             }
+            drawRow(painter, rows.at(i), y);
             y += RowHeight;
         }
         if (pageIndex == pages.size() - 1) {

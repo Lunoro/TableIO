@@ -15,6 +15,8 @@ struct ServiceListRow {
     int persons = 0;      ///< persons in this line: seats at the table, or persons still open
 
     [[nodiscard]] bool hasTable() const { return table > 0; }
+    /// The house is the hundreds digit of the room: "022" -> 0, "436" -> 4; -1 without a room.
+    [[nodiscard]] int house() const;
 
     friend bool operator==(const ServiceListRow &, const ServiceListRow &) = default;
 };
@@ -34,9 +36,10 @@ struct ServiceListTotals {
 /**
  * The content of the service list - which name card goes on which table.
  *
- * Every guest appears: one line per table they sit at, sorted by table and
- * seat. Persons without a seat are listed at the end ("ohne Tisch"), sorted by
- * room. A guest whose room is split over two tables gets a line for each.
+ * Every guest appears, sorted by room number and therefore house by house;
+ * guests without a room come last, sorted by name. A guest whose room is split
+ * over two tables gets a line for each, sorted by table, and persons without a
+ * seat get a line without a table right below.
  *
  * How the list ends up on paper lives in ServiceListPdf.
  */

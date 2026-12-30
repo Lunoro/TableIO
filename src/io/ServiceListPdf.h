@@ -11,7 +11,7 @@ class QIODevice;
  *
  * The layout follows the Protel lists the staff already know: a framed header
  * with print date, event, report title and page number, a bold reference date,
- * a column header with a rule, dashed lines between tables and a total line
+ * a column header with a rule, dashed lines between houses and a total line
  * at the end.
  */
 class ServiceListPdf {

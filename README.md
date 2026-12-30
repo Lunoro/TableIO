@@ -36,8 +36,9 @@ Fenster für den Fernseher im Gästebereich zeigt denselben Plan, aber nur
 - **Platzhalter** mit interner Notiz („für Nachzügler freihalten“)
 - **Import** der Protel-Liste „Im Haus“ (PDF) mit Vorschau, Korrektur und Gegenprobe über die Summenzeile
 - **Serviceliste als PDF** (Strg+P): alle Gäste mit Tisch, Plätzen und dem Text fürs Namensschild,
-  sortiert nach Tisch – wer noch keinen Platz hat, steht unten unter „Ohne Tisch“. Kopf, Spalten
-  und Summenzeile sind wie bei der Protel-Liste aufgebaut
+  sortiert nach Zimmernummer, also Haus für Haus – wer noch keinen Platz hat, steht mit „–“ statt
+  Tisch in der Liste, Gäste ohne Zimmer stehen am Ende. Kopf, Spalten und Summenzeile sind wie
+  bei der Protel-Liste aufgebaut
 - **TV-Ansicht** (Strg+T, Vollbild mit F11)
 - **Speichern** als `.tableio`-Datei samt eigenem Tischplan, danach automatisches Speichern
   nach jeder Änderung. Dateien älterer Versionen lassen sich weiterhin öffnen
@@ -129,7 +130,7 @@ src/
     EventStorage      .tableio (JSON)
     PdfTextExtractor  PDF → Textzeilen (einzige Stelle mit Poppler)
     InhouseListParser Textzeilen → Protel-Einträge
-    ServiceList       Inhalt der Serviceliste (nach Tisch sortiert)
+    ServiceList       Inhalt der Serviceliste (nach Zimmer sortiert)
     ServiceListPdf    Serviceliste → PDF im Stil der Protel-Listen (QPdfWriter)
   ui/                 Fenster, Dialoge, Qt-Modelle und die .ui-Dateien
     FloorPlanScene    Tischplan als QGraphicsScene (Mitarbeiter- und TV-Modus, Editor)

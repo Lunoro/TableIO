@@ -704,7 +704,7 @@
     <string>Serviceliste exportieren (PDF) …</string>
    </property>
    <property name="toolTip">
-    <string>Alle Gäste mit Tisch, Plätzen und Namensschild-Text – sortiert nach Tisch, ohne Tisch am Ende</string>
+    <string>Alle Gäste mit Tisch, Plätzen und Namensschild-Text – sortiert nach Zimmernummer</string>
    </property>
    <property name="shortcut">
     <string>Ctrl+P</string>
