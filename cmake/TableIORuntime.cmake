@@ -30,10 +30,12 @@ endmacro()
 # Qt plugins
 #   platforms/qwindows       the platform plugin, without it no window opens
 #   styles/qmodernwindows    the native Windows 11 look
+#   tls/qschannelbackend     https through Windows' own encryption, for the update check
 _tableio_copy_to_runtime("$<TARGET_FILE:Qt6::QWindowsIntegrationPlugin>" platforms)
 if(TARGET Qt6::QModernWindowsStylePlugin)
     _tableio_copy_to_runtime("$<TARGET_FILE:Qt6::QModernWindowsStylePlugin>" styles)
 endif()
+_tableio_copy_to_runtime("$<TARGET_FILE:Qt6::QSchannelBackendPlugin>" tls)
 
 # MinGW's C++ runtime, taken from the compiler's own folder
 if(MINGW)

@@ -9,7 +9,7 @@
 # --- Qt ----------------------------------------------------------------------
 set(TABLEIO_QT_MINIMUM_VERSION 6.9)
 
-find_package(Qt6 ${TABLEIO_QT_MINIMUM_VERSION} QUIET COMPONENTS Core Gui Widgets)
+find_package(Qt6 ${TABLEIO_QT_MINIMUM_VERSION} QUIET COMPONENTS Core Gui Widgets Network)
 if(NOT Qt6_FOUND)
     message(FATAL_ERROR
         "Qt ${TABLEIO_QT_MINIMUM_VERSION} oder neuer wurde nicht gefunden.\n"

@@ -18,10 +18,12 @@
 #include "io/EventStorage.h"
 #include "io/FloorPlanStorage.h"
 #include "io/ServiceListPdf.h"
+#include "io/UpdateChecker.h"
 #include "model/ElementTemplate.h"
 #include "model/Event.h"
 #include "ui_mainwindow.h"
 
+#include <QApplication>
 #include <QCloseEvent>
 #include <QDesktopServices>
 #include <QUrl>
@@ -30,12 +32,17 @@
 #include <QFileInfo>
 #include <QHeaderView>
 #include <QInputDialog>
+#include <QLabel>
 #include <QLineF>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QStandardPaths>
 #include <QTime>
+#include <QVersionNumber>
+
+#include <chrono>
 
 namespace {
 
@@ -100,6 +107,7 @@ MainWindow::MainWindow(QWidget *parent)
     m_autosaveTimer.setSingleShot(true);
     m_autosaveTimer.setInterval(1000);
 
+    setupUpdates();
     setupConnections();
     newEvent(EventDialog::defaultName(EventDialog::defaultDate()), EventDialog::defaultDate(),
              FloorPlanStorage::defaultFloorPlan());
@@ -975,6 +983,67 @@ void MainWindow::onSaveFloorPlanTemplate() {
     } else {
         QMessageBox::critical(this, QStringLiteral("Speichern fehlgeschlagen"), error);
     }
+}
+
+// --- Updates -----------------------------------------------------------------
+
+void MainWindow::setupUpdates() {
+    m_updateChecker = new UpdateChecker(QVersionNumber::fromString(QApplication::applicationVersion()), this);
+    m_updateTimer.setSingleShot(true);
+    m_updateTimer.setInterval(std::chrono::hours(6)); // the program may stay open for days
+
+    // Permanent widgets sit at the right end of the status bar; passing messages do not cover them.
+    m_versionLabel = new QLabel(QStringLiteral("TableIO %1").arg(QApplication::applicationVersion()), this);
+    m_versionLabel->setObjectName(QStringLiteral("versionLabel"));
+    m_updateButton = new QPushButton(this);
+    m_updateButton->setObjectName(QStringLiteral("updateButton"));
+    m_updateButton->setFocusPolicy(Qt::NoFocus);
+    QFont bold = m_updateButton->font();
+    bold.setBold(true);
+    m_updateButton->setFont(bold);
+    m_updateButton->hide();
+    statusBar()->setContentsMargins(0, 0, 10, 0);
+    statusBar()->addPermanentWidget(m_versionLabel);
+    statusBar()->addPermanentWidget(m_updateButton);
+
+    connect(m_ui->actionCheckForUpdates, &QAction::triggered, this, &MainWindow::checkForUpdates);
+    connect(&m_updateTimer, &QTimer::timeout, this, &MainWindow::checkForUpdates);
+    connect(m_updateButton, &QPushButton::clicked, this, &MainWindow::onDownloadUpdate);
+    connect(m_updateChecker, &UpdateChecker::updateAvailable, this, &MainWindow::onUpdateAvailable);
+    connect(m_updateChecker, &UpdateChecker::upToDate, this, [this] { onNoUpdate(QStringLiteral("aktuell")); });
+    connect(m_updateChecker, &UpdateChecker::failed, this, [this](const QString &error) {
+        onNoUpdate(QStringLiteral("Suche nach Updates nicht möglich"), error);
+    });
+}
+
+void MainWindow::checkForUpdates() {
+    m_ui->actionCheckForUpdates->setEnabled(false); // until the answer is there
+    m_updateTimer.start();
+    m_updateChecker->check();
+}
+
+void MainWindow::onUpdateAvailable(const QVersionNumber &version, const QUrl &download) {
+    m_ui->actionCheckForUpdates->setEnabled(true);
+    m_updateDownload = download;
+    m_updateButton->setText(QStringLiteral("Version %1 herunterladen").arg(version.toString()));
+    m_updateButton->setToolTip(QStringLiteral("Installiert ist Version %1.").arg(m_updateChecker->currentVersion().toString()));
+    m_updateButton->show();
+    m_versionLabel->hide();
+}
+
+void MainWindow::onNoUpdate(const QString &text, const QString &toolTip) {
+    m_ui->actionCheckForUpdates->setEnabled(true);
+    if (!m_updateDownload.isEmpty()) {
+        return; // found earlier; a lost connection does not take the offer away
+    }
+    m_versionLabel->setText(QStringLiteral("TableIO %1 – %2").arg(m_updateChecker->currentVersion().toString(), text));
+    m_versionLabel->setToolTip(toolTip);
+}
+
+void MainWindow::onDownloadUpdate() {
+    QDesktopServices::openUrl(m_updateDownload); // the browser downloads the file
+    statusBar()->showMessage(QStringLiteral("Der Download läuft im Browser. Vor dem Installieren bitte speichern und "
+                                            "TableIO beenden."), 30000);
 }
 
 // --- Display -----------------------------------------------------------------
