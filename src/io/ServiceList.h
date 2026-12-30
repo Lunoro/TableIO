@@ -36,10 +36,11 @@ struct ServiceListTotals {
 /**
  * The content of the service list - which name card goes on which table.
  *
- * Every guest appears, sorted by room number and therefore house by house;
- * guests without a room come last, sorted by name. A guest whose room is split
- * over two tables gets a line for each, sorted by table, and persons without a
- * seat get a line without a table right below.
+ * Every guest appears: first everyone with a seat, then - as a block of its own
+ * at the end ("ohne Tisch") - all persons still without one. Both parts are
+ * sorted by room number and therefore house by house; guests without a room come
+ * last in their part, sorted by name. A guest whose room is split over two tables
+ * gets a line for each, sorted by table.
  *
  * How the list ends up on paper lives in ServiceListPdf.
  */

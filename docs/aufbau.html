@@ -636,8 +636,8 @@ viele schnelle Klicks führen zu einem einzigen Speichervorgang.</p>
 <h3>Serviceliste als PDF exportieren</h3>
 <ol>
   <li>„Serviceliste exportieren (PDF) …“ → <code>MainWindow::onExportServiceList</code> fragt nach dem Dateinamen.</li>
-  <li><code>ServiceList::rows</code> baut die Zeilen, nach Zimmernummer sortiert (Gäste ohne Zimmer am Ende): pro
-      Gast eine Zeile je Tisch, an dem er sitzt, und direkt darunter eine Zeile ohne Tisch für noch offene Personen.</li>
+  <li><code>ServiceList::rows</code> baut die Zeilen: pro Gast eine Zeile je Tisch, an dem er sitzt, danach eine Zeile
+      für jede noch offene Person-Gruppe („Ohne Tisch“). Beide Teile sind nach Zimmernummer sortiert.</li>
   <li><code>ServiceListPdf</code> verteilt die Zeilen auf Seiten (44 je Seite, auf der letzten bleibt Platz für die
       Summenzeile) und zeichnet mit <code>QPainter</code> auf einen <code>QPdfWriter</code>: Kopfkasten mit Schatten wie bei
       Protel, „Veranstaltung: …“, Spaltenkopf, gepunktete Linie zwischen den Häusern, „Gesamt:“.</li>

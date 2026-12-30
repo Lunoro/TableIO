@@ -27,7 +27,8 @@ QList<ServiceListRow> ServiceList::rows(const Event &event) {
         return roomA != roomB ? roomA < roomB : a.fullName().localeAwareCompare(b.fullName()) < 0;
     });
 
-    QList<ServiceListRow> rows;
+    QList<ServiceListRow> seated;
+    QList<ServiceListRow> withoutTable;
     for (const Guest &guest : std::as_const(guests)) {
         // Seats of this guest grouped by table (QMap keeps the tables sorted).
         QMap<int, QList<int>> seatsByTable;
@@ -35,14 +36,14 @@ QList<ServiceListRow> ServiceList::rows(const Event &event) {
             seatsByTable[seat.table].append(seat.seat);
         }
         for (auto it = seatsByTable.cbegin(); it != seatsByTable.cend(); ++it) {
-            rows.append(ServiceListRow{it.key(), it.value(), guest.roomLabel(), guest.fullName(),
-                                       guest.nameCardText(), static_cast<int>(it.value().size())});
+            seated.append(ServiceListRow{it.key(), it.value(), guest.roomLabel(), guest.fullName(),
+                                         guest.nameCardText(), static_cast<int>(it.value().size())});
         }
         if (const int open = event.openPersonCount(guest.id()); open > 0) {
-            rows.append(ServiceListRow{0, {}, guest.roomLabel(), guest.fullName(), guest.nameCardText(), open});
+            withoutTable.append(ServiceListRow{0, {}, guest.roomLabel(), guest.fullName(), guest.nameCardText(), open});
         }
     }
-    return rows;
+    return seated + withoutTable;
 }
 
 ServiceListTotals ServiceList::totals(const Event &event) {
