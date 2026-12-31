@@ -29,6 +29,7 @@ qt_add_executable(tableio_tests
     test_service_list.cpp
     test_badges.cpp
     test_selected_row.cpp
+    test_updates.cpp
     test_ui_models.cpp
     test_ui_dialogs.cpp
     test_ui_mainwindow.cpp
@@ -36,7 +37,7 @@ qt_add_executable(tableio_tests
     test_ui_palette.cpp
     test_screenshots.cpp
     test_demo_files.cpp)
-target_link_libraries(tableio_tests PRIVATE tableio_ui tableio_options)
+target_link_libraries(tableio_tests PRIVATE tableio_ui Qt6::Network tableio_options)
 target_compile_definitions(tableio_tests PRIVATE TABLEIO_SAMPLES_DIR="${TABLEIO_SAMPLES_DIR}")
 set_target_properties(tableio_tests PROPERTIES
     WIN32_EXECUTABLE OFF

@@ -591,10 +591,17 @@
     </property>
     <addaction name="actionOpenTvView"/>
    </widget>
+   <widget class="QMenu" name="menuHelp">
+    <property name="title">
+     <string>&amp;Hilfe</string>
+    </property>
+    <addaction name="actionCheckForUpdates"/>
+   </widget>
    <addaction name="menuFile"/>
    <addaction name="menuGuests"/>
    <addaction name="menuFloorPlan"/>
    <addaction name="menuView"/>
+   <addaction name="menuHelp"/>
   </widget>
   <widget class="QToolBar" name="mainToolBar">
    <property name="windowTitle">
@@ -852,6 +859,11 @@
    </property>
    <property name="shortcut">
     <string>Ctrl+T</string>
+   </property>
+  </action>
+  <action name="actionCheckForUpdates">
+   <property name="text">
+    <string>Nach Updates suchen …</string>
    </property>
   </action>
  </widget>

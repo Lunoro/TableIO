@@ -2,9 +2,15 @@
 # where available - e.g. Boost's own CMake package instead of FindBoost (CMP0167).
 cmake_minimum_required(VERSION 3.25...4.4)
 
+# Where the releases are published. The finished program looks for updates there,
+# so programs already handed out stop finding them if the repository moves away.
+set(TABLEIO_REPOSITORY "Lunoro/TableIO")
+
+# A release needs a new VERSION here and a tag with the same number (v1.1.0).
 project(TableIO
-    VERSION 1.0.0
+    VERSION 1.1.0
     DESCRIPTION "Sitzplatz- und Tischvergabe für Hotelveranstaltungen"
+    HOMEPAGE_URL "https://github.com/${TABLEIO_REPOSITORY}"
     LANGUAGES CXX)
 
 # --- Options -----------------------------------------------------------------------
@@ -32,5 +38,5 @@ if(TABLEIO_BUILD_TESTS)
     add_subdirectory(tests)      # tableio_tests
 endif()
 
-# --- Installation and packages: ZIP on Windows, DMG on macOS ----------------------------
+# --- Installation and packages: installer and ZIP on Windows, DMG on macOS --------------
 include(TableIOPackaging)

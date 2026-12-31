@@ -7,6 +7,7 @@
 #include <QDate>
 #include <QMainWindow>
 #include <QTimer>
+#include <QUrl>
 
 #include <memory>
 
@@ -14,7 +15,11 @@ class Event;
 class FloorPlanScene;
 class GuestFilterProxyModel;
 class GuestTableModel;
+class QLabel;
+class QPushButton;
+class QVersionNumber;
 class SeatDialog;
+class UpdateChecker;
 class ViewerWindow;
 
 namespace Ui {
@@ -49,6 +54,7 @@ public:
     [[nodiscard]] const QString &filePath() const { return m_filePath; }
     [[nodiscard]] FloorPlanScene *floorPlanScene() const { return m_floorPlan; }
     [[nodiscard]] ViewerWindow *viewerWindow() const { return m_viewer.get(); }
+    [[nodiscard]] UpdateChecker *updateChecker() const { return m_updateChecker; }
 
     /// Replaces the current event with a new, empty one.
     void newEvent(const QString &name, QDate date, const FloorPlan &floorPlan);
@@ -69,6 +75,10 @@ public:
 
     /// Guest for whom chairs are currently picked in the plan ("Plätze zuweisen …").
     [[nodiscard]] Guest::Id assigningGuest() const { return m_pendingGuestId; }
+
+    /// Looks for a newer TableIO in the background, now and again every few hours.
+    /// The result appears at the bottom right, never as a dialog.
+    void checkForUpdates();
 
 signals:
     /// The event now lives at this path (empty = never saved).
@@ -133,6 +143,12 @@ private:
     void onLoadFloorPlanTemplate();
     void onSaveFloorPlanTemplate();
 
+    // Updates
+    void setupUpdates();
+    void onUpdateAvailable(const QVersionNumber &version, const QUrl &download);
+    void onNoUpdate(const QString &text, const QString &toolTip = {});
+    void onDownloadUpdate();
+
     // Display
     void refreshDetail();
     void refreshProgress();
@@ -147,6 +163,11 @@ private:
     GuestTableModel *m_guestModel = nullptr;
     GuestFilterProxyModel *m_guestProxy = nullptr;
     QTimer m_autosaveTimer;
+    UpdateChecker *m_updateChecker = nullptr;
+    QTimer m_updateTimer;
+    QLabel *m_versionLabel = nullptr;       ///< bottom right: "TableIO 1.1.0 – aktuell"
+    QPushButton *m_updateButton = nullptr;  ///< takes its place when there is a new version
+    QUrl m_updateDownload;
 
     Guest::Id m_selectedGuestId = Guest::InvalidId;
     SeatId m_selectedSeat;

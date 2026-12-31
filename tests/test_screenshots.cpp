@@ -1,6 +1,7 @@
 #include "TestFramework.h"
 #include "TestSupport.h"
 
+#include "io/UpdateChecker.h"
 #include "ui/BadgeMenu.h"
 #include "ui/FloorPlanScene.h"
 #include "ui/GuestDialog.h"
@@ -14,6 +15,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QPushButton>
+#include <QVersionNumber>
 
 namespace {
 
@@ -90,7 +92,9 @@ TEST(screenshots_of_all_windows) {
         CHECK(widget.grab().save(QDir(directory).filePath(QString::fromLatin1(name))));
     };
 
+    QApplication::setApplicationVersion(QStringLiteral("1.1.0")); // shown at the bottom right
     MainWindow window;
+    emit window.updateChecker()->upToDate();
     window.resize(1760, 950);
     window.event()->setName(QStringLiteral("Silvester 2026"));
     fillWithDemoData(*window.event());
@@ -108,6 +112,12 @@ TEST(screenshots_of_all_windows) {
     window.floorPlanScene()->selectTableInEditor(205);
     save(window, "mainwindow-editor.png");
     support::child<QAction>(window, "actionEditFloorPlan")->setChecked(false);
+
+    // Only the corner with the offer of a new version
+    emit window.updateChecker()->updateAvailable(QVersionNumber(1, 2, 0), UpdateChecker::downloadPage());
+    QApplication::processEvents();
+    CHECK(window.grab(QRect(window.width() - 700, window.height() - 170, 700, 170))
+              .save(QDir(directory).filePath(QStringLiteral("update-available.png"))));
 
     window.viewerWindow()->resize(1280, 760);
     save(*window.viewerWindow(), "tv-view.png");
@@ -137,4 +147,5 @@ TEST(screenshots_of_all_windows) {
     save(table, "table-dialog.png");
 
     window.event()->setModified(false);
+    QApplication::setApplicationVersion(QString());
 }

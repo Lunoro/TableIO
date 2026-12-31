@@ -2,10 +2,11 @@
 #
 #   cmake --install <build folder>   puts together a TableIO that runs on any
 #                                    computer, without Qt or a compiler there
-#   cpack --preset <preset>          wraps it into a single file
+#   cpack --preset <preset>          wraps it into files to hand out
 #
-#   Windows: TableIO-<version>-Windows-x64.zip   folder with TableIO.exe, DLLs and plugins
-#   macOS:   TableIO-<version>-macOS-arm64.dmg   TableIO.app, made self-contained by macdeployqt
+#   Windows: TableIO-<version>-Windows-x64-Setup.exe   installer (only with Inno Setup 6.3 or newer)
+#            TableIO-<version>-Windows-x64.zip         the same without installing: unpack and start
+#   macOS:   TableIO-<version>-macOS-arm64.dmg         TableIO.app, made self-contained by macdeployqt
 
 # Without an explicit prefix, install into the build folder - never into the system.
 if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
@@ -67,6 +68,7 @@ elseif(WIN32)
     if(TARGET Qt6::QModernWindowsStylePlugin)
         install(FILES "$<TARGET_FILE:Qt6::QModernWindowsStylePlugin>" DESTINATION styles)
     endif()
+    install(FILES "$<TARGET_FILE:Qt6::QSchannelBackendPlugin>" DESTINATION tls)
 
     # Visual C++ runtime (does nothing with MinGW, whose runtime came along above)
     set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
@@ -74,6 +76,38 @@ elseif(WIN32)
 
     set(CPACK_GENERATOR ZIP)
     set(_platform "Windows")
+
+    # The installer is made by Inno Setup (https://jrsoftware.org/isinfo.php).
+    # GitHub's Windows machines have it; without it there is just the ZIP.
+    find_program(TABLEIO_INNO_SETUP ISCC
+        PATHS "C:/Program Files (x86)/Inno Setup 6"
+        DOC "Compiler of Inno Setup, for the Windows installer")
+    if(TABLEIO_INNO_SETUP)
+        list(APPEND CPACK_GENERATOR INNOSETUP)
+        set(CPACK_INNOSETUP_EXECUTABLE "${TABLEIO_INNO_SETUP}")
+    else()
+        message(STATUS "TableIO: Inno Setup nicht gefunden, cpack erzeugt nur das ZIP")
+    endif()
+
+    # Folder and registry key without the version number: a new version then
+    # replaces the old one instead of being installed next to it.
+    # NEVER change the key - Windows recognises the installed TableIO by it.
+    set(CPACK_PACKAGE_INSTALL_DIRECTORY "TableIO")
+    set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY "TableIO")
+
+    # Install for the current user only, which needs no administrator password
+    set(CPACK_INNOSETUP_SETUP_PrivilegesRequired "lowest")
+    set(CPACK_INNOSETUP_SETUP_ArchitecturesAllowed "x64compatible")
+    set(CPACK_INNOSETUP_SETUP_ArchitecturesInstallIn64BitMode "x64compatible")
+
+    set(CPACK_INNOSETUP_LANGUAGES "german")
+    set(CPACK_INNOSETUP_USE_MODERN_WIZARD ON)
+    set(CPACK_INNOSETUP_IGNORE_LICENSE_PAGE ON)   # the licence is installed as a file
+    # Start menu entry, optional desktop icon, "TableIO starten" on the last page
+    set(CPACK_PACKAGE_EXECUTABLES TableIO TableIO)
+    set(CPACK_INNOSETUP_PROGRAM_MENU_FOLDER ".")
+    set(CPACK_CREATE_DESKTOP_LINKS TableIO)
+    set(CPACK_INNOSETUP_RUN_EXECUTABLES TableIO)
 
 else()
     # --- Linux ----------------------------------------------------------------
@@ -104,5 +138,6 @@ set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "${PROJECT_DESCRIPTION}")
 set(CPACK_PACKAGE_FILE_NAME "TableIO-${PROJECT_VERSION}-${_platform}-${_architecture}")
 set(CPACK_PACKAGE_DIRECTORY "${PROJECT_BINARY_DIR}/package")
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)   # the ZIP unpacks into its own folder
+set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_CURRENT_LIST_DIR}/TableIOPackagingPerGenerator.cmake")
 set(CPACK_VERBATIM_VARIABLES ON)
 include(CPack)

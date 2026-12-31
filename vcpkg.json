@@ -1,11 +1,11 @@
 {
   "name": "tableio",
-  "version-string": "1.0.0",
+  "version-string": "1.1.0",
   "dependencies": [
     {
       "name": "qtbase",
       "default-features": false,
-      "features": ["gui", "widgets", "png", "freetype", "harfbuzz"]
+      "features": ["gui", "widgets", "network", "png", "freetype", "harfbuzz"]
     },
     "poppler"
   ]
