@@ -333,16 +333,26 @@ namespace {
 bool rightClick(QTableView *view, QPoint position, const std::function<void(BadgeMenu &menu)> &action = {}) {
     bool opened = false;
     // The menu blocks in exec() until it is closed; the timer fires inside its event loop.
-    QTimer::singleShot(0, view, [&opened, &action] {
+    QTimer timer;
+    int attemptsLeft = 600;
+    QObject::connect(&timer, &QTimer::timeout, view, [&] {
         auto *menu = qobject_cast<BadgeMenu *>(QApplication::activePopupWidget());
-        opened = menu != nullptr;
-        if (opened && action) {
+        if (menu == nullptr) {
+            return;
+        }
+        // Until the system has put the menu on the screen its buttons are not in place yet
+        // and a click would miss them. Give up after ~3 s and let the checks fail.
+        if (!menu->windowHandle()->isExposed() && --attemptsLeft > 0) {
+            return;
+        }
+        timer.stop();
+        opened = true;
+        if (action) {
             action(*menu);
         }
-        if (opened) {
-            menu->close();
-        }
+        menu->close();
     });
+    timer.start(5);
     QContextMenuEvent event(QContextMenuEvent::Mouse, position, view->viewport()->mapToGlobal(position));
     QApplication::sendEvent(view->viewport(), &event);
     QApplication::processEvents();
